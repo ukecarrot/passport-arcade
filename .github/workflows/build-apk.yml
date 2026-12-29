@@ -3,7 +3,7 @@ name: Build & Release Offline Android APK
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
+    tags: [ 'v*', 'picross-v*' ]
   workflow_dispatch:
 
 permissions:
@@ -51,29 +51,57 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Build ARM64 & Universal Signed Release APKs
+      - name: Build Hub ARM64 & Universal Signed Release APKs
+        if: "!startsWith(github.ref, 'refs/tags/picross-v')"
         run: |
           TAG="${GITHUB_REF_NAME:-latest}"
           mkdir -p release_assets
-          flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk "release_assets/passport-arcade-${TAG}-arm64.apk"
-          flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk "release_assets/passport-arcade-${TAG}-universal.apk"
+          flutter build apk --flavor hub --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-hub-release.apk "release_assets/passport-arcade-${TAG}-arm64.apk"
+          flutter build apk --flavor hub --release
+          cp build/app/outputs/flutter-apk/app-hub-release.apk "release_assets/passport-arcade-${TAG}-universal.apk"
+
+      - name: Build Standalone Monster Picross Signed Release APKs
+        if: startsWith(github.ref, 'refs/tags/picross-v')
+        run: |
+          VER="${GITHUB_REF_NAME#picross-}"
+          mkdir -p release_assets
+          flutter build apk --flavor picross -t lib/main_picross.dart --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-picross-release.apk "release_assets/monster-picross-${VER}-arm64.apk"
+          flutter build apk --flavor picross -t lib/main_picross.dart --release
+          cp build/app/outputs/flutter-apk/app-picross-release.apk "release_assets/monster-picross-${VER}-universal.apk"
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: passport-arcade-apk
+          name: android-release-apks
           path: release_assets/*.apk
 
-      - name: Publish GitHub Release
+      - name: Publish Hub GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: "Passport Arcade ${{ github.ref_name }} — 오프라인 여행 미니게임 허브 (APK)"
+          make_latest: "true"
           body: |
             ## Passport Arcade ${{ github.ref_name }} (Android Offline APK)
 
             앱 내 **설정 > 업데이트 확인** 또는 상단 업데이트 배너에서 바로 업데이트할 수 있는 공식 릴리즈입니다.
+          files: |
+            release_assets/*.apk
+
+      - name: Publish Standalone Monster Picross Release
+        if: startsWith(github.ref, 'refs/tags/picross-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "몬스터 피크로스 단독 앱 (${{ github.ref_name }}) — 포켓몬 스타일 픽셀 노노그램 + 8-bit BGM"
+          make_latest: "false"
+          body: |
+            ## 몬스터 피크로스 단독 APK (${{ github.ref_name }})
+
+            기존 **Passport Arcade** 허브 앱과 별도의 패키지(`com.voyagearcade.monster_picross`) 및 전용 아이콘으로 스마트폰에 **함께 설치**할 수 있는 단독 앱입니다!
+            - 포켓몬 스타일 컬러 픽셀 몬스터 20종 도감 (5×5 ~ 15×15)
+            - 8-bit 포켓몬 감성 레트로 BGM 2곡 내장 (마을 BGM / 모험 BGM, 100% 오프라인)
+            - 최신 안드로이드 폰은 `monster-picross-*-arm64.apk` 파일을 설치해 주세요!
           files: |
             release_assets/*.apk

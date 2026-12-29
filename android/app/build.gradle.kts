@@ -29,6 +29,23 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appName"] = "Passport Arcade"
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        create("hub") {
+            dimension = "edition"
+            applicationId = "com.voyagearcade.passport_arcade"
+            manifestPlaceholders["appName"] = "Passport Arcade"
+        }
+        create("picross") {
+            dimension = "edition"
+            applicationId = "com.voyagearcade.monster_picross"
+            versionCode = 1
+            versionName = "1.0.0"
+            manifestPlaceholders["appName"] = "몬스터 피크로스"
+        }
     }
 
     signingConfigs {

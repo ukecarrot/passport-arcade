@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../hub/theme/hub_theme.dart';
@@ -9,16 +10,25 @@ import 'picross_catalog.dart';
 import 'picross_engine.dart';
 
 class PocketPicrossScreen extends StatefulWidget {
-  const PocketPicrossScreen({super.key, required this.host});
+  const PocketPicrossScreen({
+    super.key,
+    required this.host,
+    this.exitLabel = '허브로 돌아가기',
+    this.enableBgm = true,
+  });
 
   final GameHostBridge host;
+  final String exitLabel;
+  final bool enableBgm;
 
   @override
   State<PocketPicrossScreen> createState() => _PocketPicrossScreenState();
 }
 
-class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
+class _PocketPicrossScreenState extends State<PocketPicrossScreen>
+    with WidgetsBindingObserver {
   final PocketPicrossEngine _engine = PocketPicrossEngine();
+  AudioPlayer? _bgmPlayer;
   bool _isPaused = false;
   bool _showRevealBanner = false;
 
@@ -30,12 +40,97 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final saved = widget.host.loadGameState();
     if (saved != null) {
       _engine.loadFromJson(saved);
       _showRevealBanner = _engine.isSolved;
     }
     widget.host.recordSessionStarted();
+    _syncBgmPlayback();
+  }
+
+  @override
+  void didUpdateWidget(covariant PocketPicrossScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enableBgm != widget.enableBgm) {
+      _syncBgmPlayback();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _pauseBgm();
+    } else if (state == AppLifecycleState.resumed && !_isPaused) {
+      _resumeOrStartBgm();
+    }
+  }
+
+  Future<void> _syncBgmPlayback() async {
+    final assetPath = _engine.bgmTrack.assetPath;
+    if (!widget.enableBgm || assetPath == null) {
+      await _stopBgm();
+      return;
+    }
+    try {
+      _bgmPlayer ??= AudioPlayer();
+      await _bgmPlayer!.setReleaseMode(ReleaseMode.loop);
+      await _bgmPlayer!.stop();
+      await _bgmPlayer!.play(AssetSource(assetPath), volume: 0.40);
+      if (_isPaused) {
+        await _bgmPlayer!.pause();
+      }
+    } catch (_) {
+      // Safely ignore in headless test environments or before first web gesture.
+    }
+  }
+
+  Future<void> _pauseBgm() async {
+    try {
+      await _bgmPlayer?.pause();
+    } catch (_) {}
+  }
+
+  Future<void> _resumeOrStartBgm() async {
+    if (!widget.enableBgm || _engine.bgmTrack.assetPath == null) return;
+    try {
+      if (_bgmPlayer != null) {
+        await _bgmPlayer!.resume();
+      } else {
+        await _syncBgmPlayback();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _stopBgm() async {
+    try {
+      await _bgmPlayer?.stop();
+    } catch (_) {}
+  }
+
+  void _cycleBgmTrack() {
+    widget.host.playSfx(GameSfx.tap);
+    widget.host.triggerHaptic(GameHaptic.selection);
+    setState(() {
+      _engine.cycleBgmTrack();
+    });
+    _persistProgress();
+    _syncBgmPlayback();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    final player = _bgmPlayer;
+    _bgmPlayer = null;
+    if (player != null) {
+      player.stop().catchError((_) {});
+      player.dispose().catchError((_) {});
+    }
+    super.dispose();
   }
 
   Future<void> _persistProgress() async {
@@ -357,6 +452,11 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
                 onPause: () {
                   widget.host.playSfx(GameSfx.tap);
                   setState(() => _isPaused = !_isPaused);
+                  if (_isPaused) {
+                    _pauseBgm();
+                  } else {
+                    _resumeOrStartBgm();
+                  }
                 },
                 leadingTitle: '몬스터 피크로스',
                 centerWidget: _buildDexChip(mon, caught),
@@ -424,7 +524,11 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
           Positioned.fill(
             child: GamePauseOverlay(
               gameTitle: '몬스터 피크로스',
-              onResume: () => setState(() => _isPaused = false),
+              exitLabel: widget.exitLabel,
+              onResume: () {
+                setState(() => _isPaused = false);
+                _resumeOrStartBgm();
+              },
               onRestart: () {
                 widget.host.playSfx(GameSfx.tap);
                 setState(() {
@@ -433,8 +537,12 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
                   _showRevealBanner = false;
                 });
                 _persistProgress();
+                _resumeOrStartBgm();
               },
-              onExit: widget.host.exitToHub,
+              onExit: () {
+                _stopBgm();
+                widget.host.exitToHub();
+              },
             ),
           ),
         if (_engine.isFailed) Positioned.fill(child: _buildFailOverlay()),
@@ -507,8 +615,15 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
   }
 
   Widget _buildStatusStrip(PicrossMonster mon, bool caught) {
+    final bgmOn = widget.enableBgm && _engine.bgmTrack != PicrossBgmTrack.off;
+    final bgmColor = switch (_engine.bgmTrack) {
+      PicrossBgmTrack.town => HubTheme.emerald,
+      PicrossBgmTrack.route => HubTheme.gold,
+      PicrossBgmTrack.off => HubTheme.mist,
+    };
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: HubTheme.cabinSurface,
         borderRadius: BorderRadius.circular(14),
@@ -531,19 +646,19 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Expanded(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: List<Widget>.generate(
                 PocketPicrossEngine.maxHearts,
                 (i) => Padding(
-                  padding: const EdgeInsets.only(right: 2),
+                  padding: const EdgeInsets.only(right: 1.5),
                   child: Icon(
                     i < _engine.remainingHearts
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
-                    size: 16,
+                    size: 15,
                     color: i < _engine.remainingHearts
                         ? HubTheme.coral
                         : HubTheme.mist.withValues(alpha: 0.4),
@@ -555,18 +670,50 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen> {
           Text(
             '${_engine.filledCorrectCount}/${_engine.totalTargetCells}',
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: FontWeight.w800,
               color: HubTheme.teal,
             ),
           ),
-          const SizedBox(width: 10),
-          Text(
-            '도감 ${_engine.caughtMonsters.length}/20',
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: HubTheme.gold,
+          const SizedBox(width: 8),
+          InkWell(
+            key: const ValueKey<String>('picross_bgm_btn'),
+            onTap: _cycleBgmTrack,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: bgmOn
+                    ? bgmColor.withValues(alpha: 0.16)
+                    : HubTheme.cabinBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: bgmOn
+                      ? bgmColor.withValues(alpha: 0.55)
+                      : HubTheme.cabinBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    bgmOn
+                        ? Icons.music_note_rounded
+                        : Icons.music_off_rounded,
+                    size: 13,
+                    color: bgmOn ? bgmColor : HubTheme.mist,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    bgmOn ? _engine.bgmTrack.label : 'BGM OFF',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: bgmOn ? bgmColor : HubTheme.mist,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

@@ -57,7 +57,7 @@ class UpdateService extends ChangeNotifier {
 
   static const String repoOwner = 'ukecarrot';
   static const String repoName = 'passport-arcade';
-  static const String fallbackVersion = '1.4.0';
+  static const String fallbackVersion = '1.4.1';
   static const MethodChannel _channel =
       MethodChannel('com.voyagearcade.passport_arcade/updater');
 
@@ -285,17 +285,26 @@ class UpdateService extends ChangeNotifier {
     final rawAssets = json['assets'];
     if (rawAssets is! List) return null;
 
-    final apkAssets = <Map<String, dynamic>>[];
+    final allApks = <Map<String, dynamic>>[];
     for (final a in rawAssets) {
       if (a is Map<String, dynamic>) {
         final name = (a['name'] as String?) ?? '';
         final url = (a['browser_download_url'] as String?) ?? '';
         if (name.toLowerCase().endsWith('.apk') && url.isNotEmpty) {
-          apkAssets.add(a);
+          allApks.add(a);
         }
       }
     }
-    if (apkAssets.isEmpty) return null;
+    if (allApks.isEmpty) return null;
+
+    final hubApks = allApks
+        .where(
+          (a) => (a['name'] as String)
+              .toLowerCase()
+              .startsWith('passport-arcade'),
+        )
+        .toList();
+    final apkAssets = hubApks.isNotEmpty ? hubApks : allApks;
 
     final prefersArm64 =
         supportedAbis.any((abi) => abi.toLowerCase().contains('arm64'));

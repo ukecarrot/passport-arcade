@@ -62,12 +62,14 @@ class GamePauseOverlay extends StatelessWidget {
     required this.onResume,
     required this.onRestart,
     required this.onExit,
+    this.exitLabel = '허브로 돌아가기',
   });
 
   final String gameTitle;
   final VoidCallback onResume;
   final VoidCallback onRestart;
   final VoidCallback onExit;
+  final String exitLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +157,7 @@ class GamePauseOverlay extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.home_rounded, size: 19),
-                  label: const Text('허브로 돌아가기'),
+                  label: Text(exitLabel),
                 ),
               ),
             ],

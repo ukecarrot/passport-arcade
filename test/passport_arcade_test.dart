@@ -21,6 +21,7 @@ import 'package:passport_arcade/hub/services/offline_storage.dart';
 import 'package:passport_arcade/hub/services/sound_manager.dart';
 import 'package:passport_arcade/hub/services/update_service.dart';
 import 'package:passport_arcade/main.dart';
+import 'package:passport_arcade/main_picross.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -715,6 +716,103 @@ void main() {
       expect(find.text('v1.9.0 지금 업데이트'), findsOneWidget);
 
       controller.dispose();
+    });
+
+    test('prefers passport-arcade APK over standalone flavor APKs in a mixed release',
+        () {
+      final mixedRelease = <String, dynamic>{
+        'tag_name': 'v1.4.1',
+        'name': 'Passport Arcade v1.4.1',
+        'body': 'BGM 업데이트',
+        'assets': [
+          {
+            'name': 'monster-picross-v1.0.0-arm64.apk',
+            'size': 22000000,
+            'browser_download_url':
+                'https://example.com/monster-picross-v1.0.0-arm64.apk',
+          },
+          {
+            'name': 'passport-arcade-v1.4.1-arm64.apk',
+            'size': 26000000,
+            'browser_download_url':
+                'https://example.com/passport-arcade-v1.4.1-arm64.apk',
+          },
+        ],
+      };
+      final pick = UpdateService.parseLatestReleaseJson(
+        mixedRelease,
+        const ['arm64-v8a'],
+      );
+      expect(pick?.apkName, 'passport-arcade-v1.4.1-arm64.apk');
+    });
+  });
+
+  group('Monster Picross Standalone Edition & Pokemon-Style BGM', () {
+    test('cycles and persists 8-bit BGM tracks (town -> route -> off -> town)',
+        () {
+      final engine = PocketPicrossEngine();
+      expect(engine.bgmTrack, PicrossBgmTrack.town);
+      expect(engine.bgmTrack.assetPath, 'music/picross_town_bgm.wav');
+
+      engine.cycleBgmTrack();
+      expect(engine.bgmTrack, PicrossBgmTrack.route);
+      expect(engine.bgmTrack.assetPath, 'music/picross_route_bgm.wav');
+
+      final restored = PocketPicrossEngine();
+      restored.loadFromJson(engine.toJson());
+      expect(restored.bgmTrack, PicrossBgmTrack.route);
+
+      engine.cycleBgmTrack();
+      expect(engine.bgmTrack, PicrossBgmTrack.off);
+      expect(engine.bgmTrack.assetPath, isNull);
+
+      engine.cycleBgmTrack();
+      expect(engine.bgmTrack, PicrossBgmTrack.town);
+    });
+
+    testWidgets(
+        'launches standalone Monster Picross app, switches BGM, plays, and exits to title',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await OfflineStorage.init();
+      final soundManager = SoundManager(enabled: false);
+
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        MonsterPicrossStandaloneApp(
+          storage: storage,
+          soundManager: soundManager,
+          enableBgm: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('몬스터 피크로스'), findsOneWidget);
+      expect(find.text('0 / 20'), findsOneWidget);
+
+      // Launch straight into gameplay from standalone title screen
+      await tester.tap(
+        find.byKey(const ValueKey('standalone_picross_start_btn')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('#01 ???'), findsOneWidget);
+      expect(find.byKey(const ValueKey('picross_bgm_btn')), findsOneWidget);
+
+      // Tap BGM toggle chip (cycles town -> route -> off)
+      await tester.tap(find.byKey(const ValueKey('picross_bgm_btn')));
+      await tester.pumpAndSettle();
+
+      // Open pause menu and return to standalone Title Screen
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('타이틀 화면'), findsOneWidget);
+      await tester.tap(find.text('타이틀 화면'));
+      await tester.pumpAndSettle();
+      expect(find.text('이어서 플레이하기'), findsOneWidget);
     });
   });
 }

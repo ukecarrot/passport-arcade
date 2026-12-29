@@ -17,6 +17,17 @@ class SoundManager {
       if (_pool.length < _poolSize) {
         final player = AudioPlayer();
         player.setReleaseMode(ReleaseMode.stop);
+        player.setAudioContext(
+          AudioContext(
+            android: const AudioContextAndroid(
+              isSpeakerphoneOn: false,
+              stayAwake: false,
+              contentType: AndroidContentType.sonification,
+              usageType: AndroidUsageType.game,
+              audioFocus: AndroidAudioFocus.none,
+            ),
+          ),
+        );
         _pool.add(player);
         return player;
       }

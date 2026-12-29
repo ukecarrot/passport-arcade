@@ -20,13 +20,57 @@ enum PicrossCellMark {
   }
 }
 
+/// Selectable Pokemon-style 8-bit chiptune BGM tracks for Pocket Picross.
+enum PicrossBgmTrack {
+  town(
+    id: 'town',
+    label: '마을 BGM',
+    assetPath: 'music/picross_town_bgm.wav',
+  ),
+  route(
+    id: 'route',
+    label: '모험 BGM',
+    assetPath: 'music/picross_route_bgm.wav',
+  ),
+  off(
+    id: 'off',
+    label: 'BGM OFF',
+    assetPath: null,
+  );
+
+  const PicrossBgmTrack({
+    required this.id,
+    required this.label,
+    required this.assetPath,
+  });
+
+  final String id;
+  final String label;
+  final String? assetPath;
+
+  static PicrossBgmTrack fromId(String? id) {
+    for (final t in values) {
+      if (t.id == id) return t;
+    }
+    return PicrossBgmTrack.town;
+  }
+
+  PicrossBgmTrack get next {
+    return switch (this) {
+      PicrossBgmTrack.town => PicrossBgmTrack.route,
+      PicrossBgmTrack.route => PicrossBgmTrack.off,
+      PicrossBgmTrack.off => PicrossBgmTrack.town,
+    };
+  }
+}
+
 /// Core Nonogram (Picross) engine for Pocket Picross.
 ///
 /// Supports:
 /// - Exact run-length row & column clue calculation.
 /// - Mistake-assisted fill mode (wrong fills auto-cross & notify player).
 /// - Automatic crossing of completed rows & columns.
-/// - Hint reveal, board reset, flawless bonus tracking, and offline JSON save.
+/// - Hint reveal, board reset, flawless bonus tracking, BGM track choice, and offline JSON save.
 class PocketPicrossEngine {
   PocketPicrossEngine() {
     loadMonster(0);
@@ -45,6 +89,7 @@ class PocketPicrossEngine {
   bool isSolved = false;
   bool isFailed = false;
   bool fillMode = true; // true = ■ fill, false = × cross
+  PicrossBgmTrack bgmTrack = PicrossBgmTrack.town;
 
   int? lastHighlightRow;
   int? lastHighlightCol;
@@ -52,6 +97,10 @@ class PocketPicrossEngine {
   final Set<int> caughtMonsters = <int>{};
   final Set<int> flawlessMonsters = <int>{};
   int totalScore = 0;
+
+  void cycleBgmTrack() {
+    bgmTrack = bgmTrack.next;
+  }
 
   int get size => monster.size;
   int get remainingHearts => math.max(0, maxHearts - mistakes);
@@ -310,6 +359,7 @@ class PocketPicrossEngine {
     'isSolved': isSolved,
     'isFailed': isFailed,
     'fillMode': fillMode,
+    'bgmTrack': bgmTrack.id,
     'caught': caughtMonsters.toList(growable: false),
     'flawless': flawlessMonsters.toList(growable: false),
     'totalScore': totalScore,
@@ -344,5 +394,6 @@ class PocketPicrossEngine {
     isSolved = json['isSolved'] == true;
     isFailed = json['isFailed'] == true;
     fillMode = json['fillMode'] != false;
+    bgmTrack = PicrossBgmTrack.fromId(json['bgmTrack'] as String?);
   }
 }
