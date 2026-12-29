@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'flow_music_charts.dart';
+
 enum RhythmDifficulty {
   easy('EASY', '★☆☆', 0xFF34D399),
   normal('NORMAL', '★★☆', 0xFFF2B84B),
@@ -58,6 +60,8 @@ class RhythmTrackSpec {
     required this.assetPath,
     required this.difficulty,
     required this.accentColorValue,
+    this.exactDurationSeconds,
+    this.isFlowMusic = false,
   });
 
   final String id;
@@ -69,9 +73,19 @@ class RhythmTrackSpec {
   final String assetPath;
   final RhythmDifficulty difficulty;
   final int accentColorValue;
+  final double? exactDurationSeconds;
+  final bool isFlowMusic;
 
   double get secondsPerBeat => 60.0 / bpm;
-  double get durationSeconds => totalBeats * secondsPerBeat;
+  double get durationSeconds =>
+      exactDurationSeconds ?? (totalBeats * secondsPerBeat);
+
+  String get formattedDuration {
+    final totalSec = durationSeconds.round();
+    final mins = totalSec ~/ 60;
+    final secs = (totalSec % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
 }
 
 class TrackRecord {
@@ -110,7 +124,8 @@ class RhythmHitBurst {
   double life;
 }
 
-/// Pure Dart rhythm game engine with BPM-locked charts for 3 original travel tracks,
+/// Pure Dart rhythm game engine with real waveform-synced charts for
+/// Google Flow Music tracks + BPM-locked original travel synth tracks,
 /// precision hit windows, fever multiplier, accuracy/rank calculation, and offline records.
 class NeonRhythmEngine {
   NeonRhythmEngine() {
@@ -130,6 +145,71 @@ class NeonRhythmEngine {
   static const double goodWindow = 0.180;
 
   static const List<RhythmTrackSpec> tracks = [
+    RhythmTrackSpec(
+      id: 'flow_holiday_island',
+      title: 'Holiday Island',
+      cityCode: 'HNL',
+      subtitle: 'FLOW MUSIC · 88 BPM',
+      bpm: 87.6,
+      totalBeats: 307,
+      exactDurationSeconds: 210.20,
+      assetPath: 'music/flow_holiday_island.mp3',
+      difficulty: RhythmDifficulty.easy,
+      accentColorValue: 0xFF34D399,
+      isFlowMusic: true,
+    ),
+    RhythmTrackSpec(
+      id: 'flow_summer_night_acoustic',
+      title: 'Summer Night (Acoustic)',
+      cityCode: 'SFO',
+      subtitle: 'FLOW MUSIC · 110 BPM',
+      bpm: 110.0,
+      totalBeats: 298,
+      exactDurationSeconds: 162.33,
+      assetPath: 'music/flow_summer_night_acoustic.mp3',
+      difficulty: RhythmDifficulty.easy,
+      accentColorValue: 0xFF38BDF8,
+      isFlowMusic: true,
+    ),
+    RhythmTrackSpec(
+      id: 'flow_summer_night_original',
+      title: 'Summer Night (Original)',
+      cityCode: 'ICN',
+      subtitle: 'FLOW MUSIC · 110 BPM',
+      bpm: 110.0,
+      totalBeats: 298,
+      exactDurationSeconds: 162.31,
+      assetPath: 'music/flow_summer_night_original.mp3',
+      difficulty: RhythmDifficulty.normal,
+      accentColorValue: 0xFFF2B84B,
+      isFlowMusic: true,
+    ),
+    RhythmTrackSpec(
+      id: 'flow_cloudy_skies_female',
+      title: 'Cloudy Skies (Female)',
+      cityCode: 'LDN',
+      subtitle: 'FLOW MUSIC · 129 BPM',
+      bpm: 129.0,
+      totalBeats: 488,
+      exactDurationSeconds: 226.85,
+      assetPath: 'music/flow_cloudy_skies_female.mp3',
+      difficulty: RhythmDifficulty.hard,
+      accentColorValue: 0xFFA78BFA,
+      isFlowMusic: true,
+    ),
+    RhythmTrackSpec(
+      id: 'flow_cloudy_skies_male',
+      title: 'Cloudy Skies (Male)',
+      cityCode: 'NYC',
+      subtitle: 'FLOW MUSIC · 129 BPM',
+      bpm: 129.0,
+      totalBeats: 489,
+      exactDurationSeconds: 227.22,
+      assetPath: 'music/flow_cloudy_skies_male.mp3',
+      difficulty: RhythmDifficulty.hard,
+      accentColorValue: 0xFFF06449,
+      isFlowMusic: true,
+    ),
     RhythmTrackSpec(
       id: 'seoul_lofi',
       title: '서울 로파이 라운지',
@@ -385,12 +465,40 @@ class NeonRhythmEngine {
     }
   }
 
-  /// Deterministic, musically authored BPM-locked note charts matching the
-  /// exact drum & melody phrasing of each synthesized track.
+  /// Deterministic, musically authored charts: real waveform-onset synced charts
+  /// for Google Flow Music tracks + BPM-locked charts for synthesized tracks.
   static List<RhythmNote> buildChartForTrack(RhythmTrackSpec spec) {
     final spb = spec.secondsPerBeat;
     final out = <RhythmNote>[];
     var id = 1;
+
+    final packedFlow = FlowMusicCharts.packedCharts[spec.id];
+    if (packedFlow != null && packedFlow.isNotEmpty) {
+      for (final entry in packedFlow) {
+        final ms = entry >> 4;
+        final mask = entry & 0xF;
+        final lanes = <int>[];
+        for (var l = 0; l < laneCount; l++) {
+          if ((mask & (1 << l)) != 0) lanes.add(l);
+        }
+        final isChord = lanes.length >= 2;
+        final tSec = ms / 1000.0;
+        final beat = tSec / spb;
+        for (final lane in lanes) {
+          out.add(
+            RhythmNote(
+              id: id++,
+              lane: lane,
+              beat: beat,
+              timeSeconds: tSec,
+              isChord: isChord,
+            ),
+          );
+        }
+      }
+      out.sort((a, b) => a.timeSeconds.compareTo(b.timeSeconds));
+      return out;
+    }
 
     void addBeat(double beat, List<int> lanes) {
       final isChord = lanes.length >= 2;

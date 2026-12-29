@@ -171,8 +171,8 @@ class AppL10n extends ValueNotifier<AppLanguage> {
       'Klasikong 12-kategoryang Yacht Dice: Solo o 1v1 laban sa Captain AI',
     ),
     'neon_rhythm': (
-      '4-lane offline rhythm game with original Seoul, Tokyo & Paris tracks',
-      '4-lane offline rhythm game na may orihinal na tugtog ng Seoul, Tokyo at Paris',
+      '4-lane offline rhythm game with 5 Google Flow Music tracks + 3 originals',
+      '4-lane offline rhythm game na may 5 Google Flow Music + 3 orihinal na tugtog',
     ),
     'sky_sudoku': (
       '60 verified unique-solution Sudoku stages from Economy to First Class',

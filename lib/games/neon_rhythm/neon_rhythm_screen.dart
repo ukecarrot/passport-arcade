@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../hub/services/app_l10n.dart';
 import '../../hub/theme/hub_theme.dart';
 import '../../hub/widgets/game_shell.dart';
 import '../../hub_sdk/hub_sdk.dart';
@@ -41,12 +42,25 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
 
   Future<void> _startMusic() async {
     try {
-      _musicPlayer ??= AudioPlayer();
+      if (_musicPlayer == null) {
+        _musicPlayer = AudioPlayer();
+        await _musicPlayer!.setAudioContext(
+          AudioContext(
+            android: const AudioContextAndroid(
+              isSpeakerphoneOn: false,
+              stayAwake: true,
+              contentType: AndroidContentType.music,
+              usageType: AndroidUsageType.game,
+              audioFocus: AndroidAudioFocus.gain,
+            ),
+          ),
+        );
+      }
       await _musicPlayer!.stop();
       await _musicPlayer!.setReleaseMode(ReleaseMode.stop);
       await _musicPlayer!.play(
         AssetSource(_engine.track.assetPath),
-        volume: 0.85,
+        volume: 0.9,
       );
     } catch (_) {
       // Runs smoothly on Ticker clock even in headless test or muted web contexts.
@@ -94,7 +108,7 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
 
     // Periodically reconcile visual clock ONLY when hardware audio is actively playing
     _syncAccum += dt;
-    if (_syncAccum >= 0.30 &&
+    if (_syncAccum >= 0.25 &&
         _musicPlayer != null &&
         _musicPlayer!.state == PlayerState.playing) {
       _syncAccum = 0.0;
@@ -179,6 +193,7 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
   Widget build(BuildContext context) {
     final progress = (_engine.songTime / _engine.track.durationSeconds)
         .clamp(0.0, 1.0);
+    final scoreUnit = AppL10n.t('점', ' pts', ' pts');
 
     return KeyboardListener(
       focusNode: _focusNode,
@@ -312,125 +327,134 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                GameHudBar(
-                  onPause: () {
-                    if (_engine.isPlaying) {
-                      widget.host.playSfx(GameSfx.tap);
-                      _pauseMusic();
-                      setState(() => _isPaused = true);
-                    } else {
-                      widget.host.exitToHub();
-                    }
-                  },
-                  leadingTitle: '네온 런웨이 비트',
-                  centerWidget: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
+                  GameHudBar(
+                    onPause: () {
+                      if (_engine.isPlaying) {
+                        widget.host.playSfx(GameSfx.tap);
+                        _pauseMusic();
+                        setState(() => _isPaused = true);
+                      } else {
+                        widget.host.exitToHub();
+                      }
+                    },
+                    leadingTitle: AppL10n.t(
+                      '네온 런웨이 비트',
+                      'Neon Runway Beat',
+                      'Neon Runway Beat',
                     ),
-                    decoration: BoxDecoration(
-                      color: HubTheme.cabinCard.withValues(alpha: 0.84),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: HubTheme.cabinBorder),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_engine.track.cityCode} · ${_engine.track.bpm.toInt()} BPM',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
-                                color: Color(_engine.track.accentColorValue),
-                              ),
+                    centerWidget: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HubTheme.cabinCard.withValues(alpha: 0.84),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: HubTheme.cabinBorder),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${_engine.track.title} · ${_engine.track.bpm.round()} BPM',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.6,
+                                    color: Color(_engine.track.accentColorValue),
+                                  ),
+                                ),
+                                Text(
+                                  '${_engine.score}',
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w900,
+                                    color: HubTheme.cream,
+                                    height: 1.05,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              '${_engine.score}',
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w900,
-                                color: HubTheme.cream,
-                                height: 1.05,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            const Text(
-                              '정확도',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: HubTheme.mist,
-                              ),
-                            ),
-                            Text(
-                              '${_engine.accuracyPercent.toStringAsFixed(1)}%',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: HubTheme.gold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  trailingWidget: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: HubTheme.cabinCard.withValues(alpha: 0.84),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: HubTheme.cabinBorder),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'RANK',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: HubTheme.mist,
                           ),
-                        ),
-                        Text(
-                          _engine.currentRank,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: HubTheme.gold,
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                AppL10n.t('정확도', 'ACC', 'TAMA'),
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: HubTheme.mist,
+                                ),
+                              ),
+                              Text(
+                                '${_engine.accuracyPercent.toStringAsFixed(1)}%',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: HubTheme.gold,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                if (_engine.isPlaying)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 5,
-                        backgroundColor: HubTheme.cabinSurface,
-                        color: Color(_engine.track.accentColorValue),
+                    trailingWidget: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HubTheme.cabinCard.withValues(alpha: 0.84),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: HubTheme.cabinBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'RANK',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: HubTheme.mist,
+                            ),
+                          ),
+                          Text(
+                            _engine.currentRank,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              color: HubTheme.gold,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-              ],
+                  if (_engine.isPlaying)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 5,
+                          backgroundColor: HubTheme.cabinSurface,
+                          color: Color(_engine.track.accentColorValue),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
           ),
           // Track Selection Lobby
           if (!_engine.isPlaying && !_engine.isFinished) _buildTrackLobby(),
@@ -458,13 +482,19 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                 headline: _engine.isFullCombo
                     ? '★ FULL COMBO! (${_engine.currentRank})'
                     : '${_engine.track.title} · RANK ${_engine.currentRank}',
-                scoreValue: '${_engine.score}점',
-                bestValue: '${widget.host.bestScore}점',
+                scoreValue: '${_engine.score}$scoreUnit',
+                bestValue: '${widget.host.bestScore}$scoreUnit',
                 isNewBest: _isNewBest,
                 accentColor: Color(_engine.track.accentColorValue),
                 stats: [
-                  ('정확도', '${_engine.accuracyPercent.toStringAsFixed(1)}%'),
-                  ('최대 콤보', '${_engine.maxCombo}'),
+                  (
+                    AppL10n.t('정확도', 'Accuracy', 'Katumpakan'),
+                    '${_engine.accuracyPercent.toStringAsFixed(1)}%',
+                  ),
+                  (
+                    AppL10n.t('최대 콤보', 'Max Combo', 'Max Combo'),
+                    '${_engine.maxCombo}',
+                  ),
                   ('PERFECT', '${_engine.perfectCount}'),
                 ],
                 onRetry: _startTrack,
@@ -477,16 +507,26 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
   }
 
   Widget _buildTrackLobby() {
+    final flowIndices = <int>[];
+    final originalIndices = <int>[];
+    for (var i = 0; i < NeonRhythmEngine.tracks.length; i++) {
+      if (NeonRhythmEngine.tracks[i].isFlowMusic) {
+        flowIndices.add(i);
+      } else {
+        originalIndices.add(i);
+      }
+    }
+
     return Positioned.fill(
       child: ColoredBox(
-        color: HubTheme.cabinBg.withValues(alpha: 0.88),
+        color: HubTheme.cabinBg.withValues(alpha: 0.90),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
               child: Container(
-                width: 344,
-                padding: const EdgeInsets.all(20),
+                width: 368,
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: HubTheme.cabinCard,
                   borderRadius: BorderRadius.circular(26),
@@ -501,37 +541,72 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                     const Icon(
                       Icons.graphic_eq_rounded,
                       color: Color(0xFF2EC4B6),
-                      size: 40,
+                      size: 36,
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '네온 런웨이 비트',
-                      style: TextStyle(
-                        fontSize: 22,
+                    const SizedBox(height: 4),
+                    Text(
+                      AppL10n.t(
+                        '네온 런웨이 비트',
+                        'Neon Runway Beat',
+                        'Neon Runway Beat',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 21,
                         fontWeight: FontWeight.w900,
                         color: HubTheme.cream,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      '오프라인 내장 음악 트랙을 고르고 비트에 맞춰 탭하세요',
+                    Text(
+                      AppL10n.t(
+                        'Google Flow Music 5곡 + 오리지널 3곡을 오프라인으로 플레이하세요',
+                        'Play 5 Google Flow Music tracks + 3 Originals 100% offline',
+                        'Maglaro ng 5 Google Flow Music + 3 Original tracks offline',
+                      ),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: HubTheme.mist),
+                      style: const TextStyle(fontSize: 11.5, color: HubTheme.mist),
                     ),
-                    const SizedBox(height: 16),
-                    for (var i = 0; i < NeonRhythmEngine.tracks.length; i++)
-                      _buildTrackTile(i),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
+                    // Section 1: Google Flow Music Collection
+                    _buildSectionHeader(
+                      icon: Icons.auto_awesome_rounded,
+                      label: AppL10n.t(
+                        'GOOGLE FLOW MUSIC (${flowIndices.length}곡)',
+                        'GOOGLE FLOW MUSIC (${flowIndices.length})',
+                        'GOOGLE FLOW MUSIC (${flowIndices.length})',
+                      ),
+                      color: HubTheme.gold,
+                    ),
+                    const SizedBox(height: 6),
+                    for (final i in flowIndices) _buildTrackTile(i),
+                    const SizedBox(height: 6),
+                    // Section 2: Arcade Originals
+                    _buildSectionHeader(
+                      icon: Icons.music_note_rounded,
+                      label: AppL10n.t(
+                        '오리지널 신스 트랙 (${originalIndices.length}곡)',
+                        'ARCADE ORIGINALS (${originalIndices.length})',
+                        'MGA ORIHINAL (${originalIndices.length})',
+                      ),
+                      color: HubTheme.teal,
+                    ),
+                    const SizedBox(height: 6),
+                    for (final i in originalIndices) _buildTrackTile(i),
+                    const SizedBox(height: 8),
                     // Note Speed Selector
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            '노트 낙하 속도 (Hi-Speed)',
+                            AppL10n.t(
+                              '노트 낙하 속도 (Hi-Speed)',
+                              'Note Speed (Hi-Speed)',
+                              'Bilis ng Nota (Hi-Speed)',
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: HubTheme.mist,
@@ -567,7 +642,7 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
@@ -583,21 +658,25 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                           ),
                         ),
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text(
-                          '트랙 플레이 시작!',
-                          style: TextStyle(
+                        label: Text(
+                          AppL10n.t(
+                            '트랙 플레이 시작!',
+                            'Start Track!',
+                            'Simulan ang Kanta!',
+                          ),
+                          style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     TextButton(
                       onPressed: widget.host.exitToHub,
-                      child: const Text(
-                        '허브로 돌아가기',
-                        style: TextStyle(color: HubTheme.mist),
+                      child: Text(
+                        AppL10n.t('허브로 돌아가기', 'Back to Hub', 'Balik sa Hub'),
+                        style: const TextStyle(color: HubTheme.mist),
                       ),
                     ),
                   ],
@@ -607,6 +686,32 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSectionHeader({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.0,
+              color: color,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -625,8 +730,8 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
         decoration: BoxDecoration(
           color: selected
               ? accent.withValues(alpha: 0.16)
@@ -640,8 +745,8 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
         child: Row(
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.2),
@@ -650,7 +755,7 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
               child: Text(
                 t.cityCode,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w900,
                   color: accent,
                 ),
@@ -669,36 +774,74 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w900,
                             color: HubTheme.cream,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      if (t.isFlowMusic) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: HubTheme.gold.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: HubTheme.gold.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: const Text(
+                            'FLOW',
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                              color: HubTheme.gold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
                       Text(
                         t.difficulty.stars,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           color: Color(t.difficulty.colorValue),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          '${t.difficulty.label} · ${t.bpm.round()} BPM · ${t.formattedDuration}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: HubTheme.mist,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  Text(
-                    '${t.difficulty.label} · ${t.bpm.toInt()} BPM',
-                    style: const TextStyle(fontSize: 11, color: HubTheme.mist),
-                  ),
                 ],
               ),
             ),
+            const SizedBox(width: 6),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   rec.bestRank == '-' ? 'NEW' : 'RANK ${rec.bestRank}',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w900,
                     color: rec.bestRank == '-' ? HubTheme.mist : HubTheme.gold,
                   ),

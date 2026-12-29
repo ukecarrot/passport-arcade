@@ -265,7 +265,14 @@ void main() {
   });
 
   group('NeonRhythmEngine charts, judgment & rank', () {
-    test('generates valid charts for all 3 tracks and awards S+ Full Combo', () {
+    test(
+        'generates valid charts for all 8 tracks (5 Flow Music + 3 originals) and awards S+ Full Combo',
+        () {
+      expect(NeonRhythmEngine.tracks.length, 8);
+      final flowTracks =
+          NeonRhythmEngine.tracks.where((t) => t.isFlowMusic).toList();
+      expect(flowTracks.length, 5);
+
       final engine = NeonRhythmEngine();
       for (var t = 0; t < NeonRhythmEngine.tracks.length; t++) {
         engine.selectTrack(t);
@@ -278,7 +285,7 @@ void main() {
         }
       }
 
-      // Play track 0 with exact PERFECT hits, verifying stalled 0.0 audio never rewinds songTime
+      // Play track 0 (Holiday Island — Google Flow Music) with exact PERFECT hits
       engine.selectTrack(0);
       engine.startSong();
       engine.step(0.04);
@@ -296,7 +303,7 @@ void main() {
       expect(end.finished, isTrue);
       expect(engine.isFullCombo, isTrue);
       expect(engine.currentRank, 'S+');
-      expect(engine.recordFor('seoul_lofi').fullCombo, isTrue);
+      expect(engine.recordFor('flow_holiday_island').fullCombo, isTrue);
     });
   });
 
