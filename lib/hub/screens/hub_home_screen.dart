@@ -491,6 +491,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                 GameGenre.action,
                 GameGenre.puzzle,
                 GameGenre.reflex,
+                GameGenre.strategy,
               ])
                 _FilterChip(
                   label: genre.koreanLabel,

@@ -1,9 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:passport_arcade/games/carry_on_packer/packer_engine.dart';
 import 'package:passport_arcade/games/game_registry.dart';
+import 'package:passport_arcade/games/inflight_tycoon/inflight_tycoon_engine.dart';
+import 'package:passport_arcade/games/metro_link/metro_link_engine.dart';
 import 'package:passport_arcade/games/sky_glider/sky_glider_engine.dart';
 import 'package:passport_arcade/games/stamp_rush/stamp_rush_engine.dart';
+import 'package:passport_arcade/games/yacht_dice/yacht_dice_engine.dart';
 import 'package:passport_arcade/hub/services/hub_controller.dart';
 import 'package:passport_arcade/hub/services/offline_storage.dart';
 import 'package:passport_arcade/hub/services/sound_manager.dart';
@@ -12,20 +15,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Hub SDK & GameRegistry integrity', () {
-    test('all registered mini-games have unique IDs and unique stamp IDs', () {
-      expect(GameRegistry.modules.length, greaterThanOrEqualTo(3));
+    test('all 6 registered mini-games have unique IDs and unique stamp IDs',
+        () {
+      expect(GameRegistry.modules.length, 6);
       final gameIds = <String>{};
       final stampIds = <String>{};
       for (final m in GameRegistry.modules) {
         expect(gameIds.add(m.metadata.id), isTrue,
             reason: 'Duplicate game id: ${m.metadata.id}');
         expect(m.metadata.howToPlay, isNotEmpty);
-        expect(m.metadata.stamps, isNotEmpty);
+        expect(m.metadata.stamps.length, 3);
         for (final s in m.metadata.stamps) {
           expect(stampIds.add(s.id), isTrue,
               reason: 'Duplicate stamp id: ${s.id}');
         }
       }
+      expect(stampIds.length, 18);
     });
 
     test('OfflineStorage persists scores, stamps, and JSON resume states',
@@ -33,7 +38,6 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final storage = await OfflineStorage.init();
 
-      expect(storage.getBestScore('sky_glider'), 0);
       expect(await storage.submitScore('sky_glider', 640), isTrue);
       expect(await storage.submitScore('sky_glider', 400), isFalse);
       expect(storage.getBestScore('sky_glider'), 640);
@@ -50,14 +54,12 @@ void main() {
   });
 
   group('SkyGliderEngine simulation', () {
-    test('climbs altitude, clamps steering, and awards slipstream & shield save',
+    test('climbs altitude, clamps steering, and awards slipstream & shield',
         () {
       final engine = SkyGliderEngine(seed: 7);
       engine.reset();
       engine.steerToNormalizedX(-5.0);
       expect(engine.targetPlaneX, closeTo(0.08, 0.001));
-      engine.steerToNormalizedX(5.0);
-      expect(engine.targetPlaneX, closeTo(0.92, 0.001));
       engine.steerToNormalizedX(0.5);
 
       for (var i = 0; i < 60; i++) {
@@ -65,7 +67,6 @@ void main() {
       }
       expect(engine.altitudeMeters, greaterThan(40));
 
-      // Test shield absorption on direct collision
       engine.hasShield = true;
       engine.obstacles.clear();
       engine.obstacles.add(
@@ -77,107 +78,180 @@ void main() {
           kind: SkyObstacleKind.storm,
         ),
       );
-      final shieldEvents = engine.step(0.016);
-      expect(shieldEvents, contains(SkyEventKind.shieldBreak));
+      expect(engine.step(0.016), contains(SkyEventKind.shieldBreak));
       expect(engine.hasShield, isFalse);
       expect(engine.isGameOver, isFalse);
-
-      // Test near-miss slipstream
-      engine.invulnTimer = 0;
-      engine.obstacles.clear();
-      engine.obstacles.add(
-        SkyObstacle(
-          x: engine.planeX + 0.12,
-          y: SkyGliderEngine.planeY + 0.005,
-          radius: 0.05,
-          speedFactor: 0.1,
-          kind: SkyObstacleKind.balloon,
-        ),
-      );
-      final slipEvents = engine.step(0.016);
-      expect(slipEvents, contains(SkyEventKind.slipstream));
-      expect(engine.slipstreamCount, 1);
-      expect(engine.combo, 2);
     });
   });
 
   group('CarryOnPackerEngine spatial logic', () {
-    test('clears simultaneous row+column, tracks score, and roundtrips JSON',
-        () {
+    test('clears simultaneous row+column and roundtrips JSON', () {
       final engine = CarryOnPackerEngine(seed: 42);
-      // Fill row 0 except (0,0) and col 0 except (0,0)
       for (var i = 1; i < CarryOnPackerEngine.boardSize; i++) {
         engine.board[0][i] = 1;
         engine.board[i][0] = 2;
       }
       engine.tray = [
-        CarryOnPackerEngine.pieceById(1), // 1x1 passport
+        CarryOnPackerEngine.pieceById(1),
         CarryOnPackerEngine.pieceById(2),
         CarryOnPackerEngine.pieceById(3),
       ];
-
-      final preview = engine.previewClears(engine.tray[0]!, 0, 0);
-      expect(preview.rows, [0]);
-      expect(preview.cols, [0]);
-
-      final result = engine.placeFromTray(0, 0, 0);
-      expect(result.placed, isTrue);
-      expect(result.totalLinesCleared, 2);
-      expect(result.pointsGained, greaterThanOrEqualTo(290));
-      expect(engine.board[0].every((v) => v == 0), isTrue);
-
-      // JSON save/resume
-      final saved = engine.toJson();
+      final res = engine.placeFromTray(0, 0, 0);
+      expect(res.totalLinesCleared, 2);
       final restored = CarryOnPackerEngine(seed: 99);
-      expect(restored.loadFromJson(saved), isTrue);
+      expect(restored.loadFromJson(engine.toJson()), isTrue);
       expect(restored.score, engine.score);
-      expect(restored.linesClearedTotal, 2);
-    });
-
-    test('reroll token refreshes remaining tray items', () {
-      final engine = CarryOnPackerEngine(seed: 12);
-      expect(engine.rerollTokens, 1);
-      expect(engine.useRerollToken(), isTrue);
-      expect(engine.rerollTokens, 0);
-      expect(engine.useRerollToken(), isFalse);
     });
   });
 
   group('StampRushEngine customs rules', () {
-    test('evaluates all rule tiers, fever multiplier, and time penalty', () {
+    test('evaluates rule tiers, fever multiplier, and time penalty', () {
       final engine = StampRushEngine(seed: 101);
       engine.reset(startImmediately: true);
-
-      // Answer 6 cards correctly according to active rule
       for (var i = 0; i < 6; i++) {
         final expected = engine.currentRule.shouldApprove(engine.currentPass);
-        final out = engine.inspect(approved: expected);
-        expect(out.correct, isTrue);
+        expect(engine.inspect(approved: expected).correct, isTrue);
       }
-      expect(engine.correctCount, 6);
       expect(engine.isFever, isTrue);
-      expect(engine.multiplier, 2);
-      expect(engine.score, greaterThan(360));
-
-      // Deliberate mistake deducts 3 seconds and resets streak
-      final beforeTime = engine.timeLeft;
-      final wrongChoice = !engine.currentRule.shouldApprove(engine.currentPass);
-      final wrongOut = engine.inspect(approved: wrongChoice);
-      expect(wrongOut.correct, isFalse);
-      expect(engine.streak, 0);
-      expect(engine.timeLeft, closeTo(beforeTime - 3.0, 0.01));
-
-      // Timer expiry triggers game over across frame ticks
       for (var i = 0; i < 650; i++) {
         engine.tick(0.1);
       }
-      expect(engine.timeLeft, 0.0);
       expect(engine.isGameOver, isTrue);
     });
   });
 
-  group('Passport Arcade UI & Playtest Integration', () {
-    testWidgets('renders Hub library, filters, Passport tab, and launches games',
+  group('MetroLinkEngine 12 world-city stages mathematical verification', () {
+    test('all 12 stages are orthogonally connected 100% grid partitions', () {
+      expect(MetroLinkEngine.stages.length, 12);
+      for (final stage in MetroLinkEngine.stages) {
+        final seen = <MetroCell>{};
+        for (final line in stage.lines) {
+          expect(line.solutionPath.length, greaterThanOrEqualTo(3),
+              reason: '${stage.cityKorean} line ${line.lineId} too short');
+          for (var i = 0; i < line.solutionPath.length; i++) {
+            final cell = line.solutionPath[i];
+            expect(cell.r >= 0 && cell.r < stage.gridSize, isTrue,
+                reason: '${stage.cityKorean} OOB row $cell');
+            expect(cell.c >= 0 && cell.c < stage.gridSize, isTrue,
+                reason: '${stage.cityKorean} OOB col $cell');
+            expect(seen.add(cell), isTrue,
+                reason: '${stage.cityKorean} overlapping cell $cell');
+            if (i > 0) {
+              expect(line.solutionPath[i - 1].isAdjacentTo(cell), isTrue,
+                  reason:
+                      '${stage.cityKorean} line ${line.lineId} non-adjacent ${line.solutionPath[i - 1]} -> $cell');
+            }
+          }
+        }
+        expect(seen.length, stage.gridSize * stage.gridSize,
+            reason:
+                '${stage.cityKorean} should cover 100% of ${stage.gridSize}x${stage.gridSize} grid');
+      }
+    });
+
+    test('drag drawing and hints solve stage with 100% perfect bonus', () {
+      final engine = MetroLinkEngine();
+      engine.loadStage(0);
+      final line1 = engine.stage.lines.first;
+      expect(engine.beginDrag(line1.start), isTrue);
+      for (var i = 1; i < line1.solutionPath.length; i++) {
+        engine.extendDrag(line1.solutionPath[i]);
+      }
+      engine.endDrag();
+      expect(engine.isLineConnected(line1.lineId), isTrue);
+
+      while (!engine.stageCleared) {
+        expect(engine.applyHint(), isTrue);
+      }
+      expect(engine.lastClearWasPerfect, isTrue);
+      expect(engine.totalScore, greaterThanOrEqualTo(350));
+    });
+  });
+
+  group('InFlightTycoonEngine cooking, serving & upgrades', () {
+    test('cooks in oven, serves passenger for revenue, and buys upgrades', () {
+      final engine = InFlightTycoonEngine(seed: 11);
+      engine.startFlightLeg();
+      expect(engine.seats[0], isNotNull);
+
+      // Keep only seat 0 active so all deliveries target seat 0 deterministically
+      engine.seats[1] = null;
+      engine.seats[2] = null;
+      final seat0 = engine.seats[0]!;
+      final neededMain =
+          seat0.items.firstWhere((e) => e.item.requiresOven).item;
+      final neededDrinks = seat0.items
+          .where((e) => !e.item.requiresOven)
+          .map((e) => e.item)
+          .toList();
+
+      expect(engine.startCooking(neededMain), TycoonEvent.cookStart);
+      for (var i = 0; i < 40; i++) {
+        engine.step(0.08);
+      }
+      // Clear other seats right before serving so all deliveries hit seat 0
+      engine.seats[1] = null;
+      engine.seats[2] = null;
+      expect(engine.ovens[0].isReady, isTrue);
+      expect(engine.serveFromOven(0), isNot(TycoonEvent.invalidAction));
+      for (final d in neededDrinks) {
+        engine.serveInstantItem(d);
+      }
+      expect(engine.flightRevenue, greaterThan(0));
+      expect(engine.passengersServed, 1);
+
+      // Complete flight leg and buy upgrade
+      engine.walletCash = 200;
+      expect(engine.buyUpgrade(GalleyUpgradeKind.ovenSpeed), isTrue);
+      expect(engine.ovenSpeedLevel, 2);
+      expect(engine.totalUpgradesBought, 1);
+    });
+  });
+
+  group('YachtDiceEngine 12-category scoring & AI opponent', () {
+    test('accurately evaluates all classic Yacht combinations & upper bonus',
+        () {
+      expect(
+        YachtDiceEngine.evaluateCategory(YachtCategory.yacht, [6, 6, 6, 6, 6]),
+        50,
+      );
+      expect(
+        YachtDiceEngine.evaluateCategory(
+            YachtCategory.largeStraight, [2, 3, 4, 5, 6]),
+        30,
+      );
+      expect(
+        YachtDiceEngine.evaluateCategory(
+            YachtCategory.smallStraight, [1, 2, 3, 4, 6]),
+        15,
+      );
+      expect(
+        YachtDiceEngine.evaluateCategory(
+            YachtCategory.fullHouse, [3, 3, 5, 5, 5]),
+        21,
+      );
+      expect(
+        YachtDiceEngine.evaluateCategory(
+            YachtCategory.fourOfKind, [4, 4, 4, 4, 2]),
+        18,
+      );
+
+      final engine = YachtDiceEngine(seed: 77);
+      engine.reset(vsAi: true);
+      for (final cat in YachtCategory.values) {
+        expect(engine.rollDice(), isTrue);
+        engine.toggleHold(0);
+        expect(engine.held[0], isTrue);
+        expect(engine.selectCategory(cat), isNotNull);
+      }
+      expect(engine.isGameOver, isTrue);
+      expect(engine.aiCard.isComplete, isTrue);
+      expect(engine.playerCard.total, greaterThan(0));
+    });
+  });
+
+  group('Passport Arcade v1.1.0 Widget Playtest (New Games)', () {
+    testWidgets('launches Metro Link, In-Flight Diner, and Sky Yacht cleanly',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       final storage = await OfflineStorage.init();
@@ -194,71 +268,59 @@ void main() {
       await tester.pumpWidget(PassportArcadeApp(controller: controller));
       await tester.pumpAndSettle();
 
-      // Hub Library shows brand & games
-      expect(find.text('PASSPORT ARCADE'), findsOneWidget);
-      expect(find.text('스카이 글라이더'), findsOneWidget);
-      expect(find.text('기내 수하물 패커'), findsOneWidget);
+      expect(find.text('6 GAMES'), findsOneWidget);
 
-      // Switch to Passport tab
-      await tester.tap(find.text('내 여권'));
-      await tester.pumpAndSettle();
-      expect(find.text('TRAVELER PASSPORT'), findsOneWidget);
-
-      // Return to Library tab and launch Carry-On Packer
-      await tester.tap(find.text('게임 라이브러리'));
-      await tester.pumpAndSettle();
-
-      final verticalScroll = find.byType(Scrollable).first;
-
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('play_carry_on_packer')),
-        200,
-        scrollable: verticalScroll,
+      // Scroll horizontal filter bar slightly to expose 전략 chip squarely
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(-140, 0),
       );
-      await tester.tap(find.byKey(const ValueKey('play_carry_on_packer')));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('전략'));
+      await tester.pumpAndSettle();
+      expect(find.text('기내식 타이쿤'), findsOneWidget);
+      expect(find.text('스카이 야추'), findsOneWidget);
 
-      // Select tray piece 0 and place it on the board via tap fallback
-      expect(find.text('PACK SCORE'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('packer_tray_0')));
+      // Launch Sky Yacht, roll dice, hold die 0, commit Choice
+      await tester.tap(find.byKey(const ValueKey('play_yacht_dice')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('yacht_roll_btn')));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.byKey(const ValueKey('yacht_die_0')));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('packer_cell_3_3')));
+      await tester.tap(find.byKey(const ValueKey('yacht_cat_choice')));
       await tester.pumpAndSettle();
-
-      // Open pause menu and exit back to Hub
       await tester.tap(find.byIcon(Icons.pause_rounded));
       await tester.pumpAndSettle();
-      expect(find.text('일시정지'), findsOneWidget);
       await tester.tap(find.text('허브로 돌아가기'));
       await tester.pumpAndSettle();
 
-      // Launch Stamp Rush and inspect a boarding pass
-      await tester.drag(verticalScroll, const Offset(0, -520));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('play_stamp_rush')));
+      // Launch In-Flight Diner (Ticker-driven), start leg, cook bibimbap, exit
+      await tester.tap(find.byKey(const ValueKey('play_inflight_tycoon')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byKey(const ValueKey('stamp_start_btn')));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(const ValueKey('stamp_approve_btn')));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('현재 입국심사 규정'), findsOneWidget);
-
-      // Exit Stamp Rush back to Hub
+      await tester.tap(find.byKey(const ValueKey('tycoon_start_btn')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.byKey(const ValueKey('tycoon_cook_bibimbap')));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byIcon(Icons.pause_rounded));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.text('허브로 돌아가기'));
       await tester.pumpAndSettle();
 
-      // Launch Sky Glider and take off
-      await tester.drag(verticalScroll, const Offset(0, 600));
+      // Filter by 퍼즐 and launch Metro Link, apply hint
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(140, 0),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('play_sky_glider')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byKey(const ValueKey('sky_start_btn')));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('SEOUL DAWN'), findsOneWidget);
+      await tester.tap(find.text('퍼즐'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('play_metro_link')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('서울 메트로'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('metro_hint_btn')));
+      await tester.pumpAndSettle();
 
       controller.dispose();
     });

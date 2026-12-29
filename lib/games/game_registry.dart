@@ -1,7 +1,10 @@
 import '../hub_sdk/hub_sdk.dart';
 import 'carry_on_packer/carry_on_packer_module.dart';
+import 'inflight_tycoon/inflight_tycoon_module.dart';
+import 'metro_link/metro_link_module.dart';
 import 'sky_glider/sky_glider_module.dart';
 import 'stamp_rush/stamp_rush_module.dart';
+import 'yacht_dice/yacht_dice_module.dart';
 
 /// Central mini-game library registry for Passport Arcade.
 ///
@@ -16,5 +19,8 @@ class GameRegistry {
     SkyGliderModule(),
     CarryOnPackerModule(),
     StampRushModule(),
+    MetroLinkModule(),
+    InFlightTycoonModule(),
+    YachtDiceModule(),
   ];
 }
