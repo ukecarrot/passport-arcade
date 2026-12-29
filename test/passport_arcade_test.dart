@@ -10,7 +10,10 @@ import 'package:passport_arcade/games/game_registry.dart';
 import 'package:passport_arcade/games/inflight_tycoon/inflight_tycoon_engine.dart';
 import 'package:passport_arcade/games/metro_link/metro_link_engine.dart';
 import 'package:passport_arcade/games/neon_rhythm/neon_rhythm_engine.dart';
+import 'package:passport_arcade/games/pocket_picross/picross_catalog.dart';
+import 'package:passport_arcade/games/pocket_picross/picross_engine.dart';
 import 'package:passport_arcade/games/sky_glider/sky_glider_engine.dart';
+import 'package:passport_arcade/games/sky_sudoku/sudoku_engine.dart';
 import 'package:passport_arcade/games/stamp_rush/stamp_rush_engine.dart';
 import 'package:passport_arcade/games/yacht_dice/yacht_dice_engine.dart';
 import 'package:passport_arcade/hub/services/hub_controller.dart';
@@ -22,9 +25,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Hub SDK & GameRegistry integrity', () {
-    test('all 7 registered mini-games have unique IDs and unique stamp IDs',
+    test('all 9 registered mini-games have unique IDs and unique stamp IDs',
         () {
-      expect(GameRegistry.modules.length, 7);
+      expect(GameRegistry.modules.length, 9);
       final gameIds = <String>{};
       final stampIds = <String>{};
       for (final m in GameRegistry.modules) {
@@ -37,7 +40,7 @@ void main() {
               reason: 'Duplicate stamp id: ${s.id}');
         }
       }
-      expect(stampIds.length, 21);
+      expect(stampIds.length, 27);
     });
 
     test('OfflineStorage persists scores, stamps, and JSON resume states',
@@ -293,9 +296,156 @@ void main() {
     });
   });
 
-  group('Passport Arcade v1.2.0 Widget Playtest (New Games)', () {
+  group('SkySudokuEngine 60-stage unique-solution verification', () {
+    test('all 60 stages generate valid grids with a guaranteed unique solution',
+        () {
+      expect(SkySudokuEngine.totalStages, 60);
+      final engine = SkySudokuEngine();
+      for (int s = 0; s < SkySudokuEngine.totalStages; s++) {
+        engine.loadStage(s);
+        expect(engine.spec.solution.length, 81);
+        expect(engine.spec.puzzle.length, 81);
+
+        // Validate every row, col, and 3x3 box of solution contains digits 1..9
+        for (int i = 0; i < 9; i++) {
+          final rowSet = <int>{};
+          final colSet = <int>{};
+          final boxSet = <int>{};
+          final br = (i ~/ 3) * 3;
+          final bc = (i % 3) * 3;
+          for (int j = 0; j < 9; j++) {
+            rowSet.add(engine.spec.solution[i * 9 + j]);
+            colSet.add(engine.spec.solution[j * 9 + i]);
+            boxSet.add(engine.spec.solution[(br + j ~/ 3) * 9 + (bc + j % 3)]);
+          }
+          expect(rowSet.length, 9, reason: 'Stage $s invalid row $i');
+          expect(colSet.length, 9, reason: 'Stage $s invalid col $i');
+          expect(boxSet.length, 9, reason: 'Stage $s invalid box $i');
+        }
+
+        // Verify puzzle matches solution on all givens and has unique solution
+        int givens = 0;
+        for (int i = 0; i < 81; i++) {
+          if (engine.spec.puzzle[i] != 0) {
+            expect(engine.spec.puzzle[i], engine.spec.solution[i]);
+            givens++;
+          }
+        }
+        expect(givens, greaterThanOrEqualTo(22),
+            reason: 'Stage $s too few givens');
+        expect(
+          SkySudokuEngine.countSolutions(engine.spec.puzzle, limit: 2),
+          1,
+          reason: 'Stage $s does not have a unique solution',
+        );
+      }
+    });
+
+    test('supports notes, undo, hint, stage clear, and offline JSON roundtrip',
+        () {
+      final engine = SkySudokuEngine();
+      engine.loadStage(0);
+      final emptyIdx = engine.board.indexOf(0);
+      expect(emptyIdx, greaterThanOrEqualTo(0));
+      engine.selectCell(emptyIdx);
+
+      // Pencil note mode
+      engine.notesMode = true;
+      final answer = engine.spec.solution[emptyIdx];
+      expect(engine.inputDigit(answer), 'note');
+      expect(engine.hasNote(emptyIdx, answer), isTrue);
+
+      // Undo note
+      expect(engine.undo(), isTrue);
+      expect(engine.notesMasks[emptyIdx], 0);
+
+      // Correct digit entry + JSON roundtrip
+      engine.notesMode = false;
+      expect(engine.inputDigit(answer), 'correct');
+      final restored = SkySudokuEngine();
+      restored.loadFromJson(engine.toJson());
+      expect(restored.board[emptyIdx], answer);
+
+      // Finish puzzle via hints and verify clear + score
+      while (!engine.isStageCleared) {
+        final res = engine.applyHint();
+        expect(res, isNot('noop'));
+      }
+      expect(engine.clearedStages, contains(0));
+      expect(engine.totalScore, greaterThan(0));
+    });
+  });
+
+  group('PocketPicrossEngine 20-monster catalog & nonogram logic', () {
+    test('all 20 pocket monster puzzles have valid dimensions, colors & clues',
+        () {
+      expect(PicrossCatalog.monsters.length, 20);
+      final ids = <String>{};
+      final engine = PocketPicrossEngine();
+      for (int i = 0; i < PicrossCatalog.monsters.length; i++) {
+        final m = PicrossCatalog.monsters[i];
+        expect(ids.add(m.id), isTrue, reason: 'Duplicate monster id ${m.id}');
+        expect(m.dexNumber, i + 1);
+        expect(m.size, anyOf(5, 10, 12, 15));
+        expect(m.totalFilledCells, greaterThan(10));
+        for (int r = 0; r < m.size; r++) {
+          expect(
+            m.colorRows[r].length,
+            m.size,
+            reason: '${m.id} row $r length mismatch',
+          );
+          for (int c = 0; c < m.size; c++) {
+            final ch = m.colorRows[r][c];
+            if (ch != '.') {
+              expect(
+                picrossPalette.containsKey(ch),
+                isTrue,
+                reason: '${m.id} unknown palette code "$ch" at ($r,$c)',
+              );
+            }
+          }
+        }
+        engine.loadMonster(i);
+        expect(engine.rowClues.length, m.size);
+        expect(engine.colClues.length, m.size);
+      }
+    });
+
+    test('auto-crosses completed lines, solves monster, and saves JSON', () {
+      final engine = PocketPicrossEngine();
+      engine.loadMonster(0); // 5x5 Pokeball
+      expect(engine.rowClues[0], [3]);
+      expect(engine.rowClues[2], [2, 2]);
+
+      // Mistake on (0,0) which is empty -> marks crossed & consumes 1 heart
+      expect(engine.applyCell(0, 0, asFill: true), 'mistake');
+      expect(engine.mistakes, 1);
+      expect(engine.markAt(0, 0), PicrossCellMark.crossed);
+
+      // Fill row 0 filled cells (0,1), (0,2), (0,3) -> auto-crosses (0,4)!
+      expect(engine.applyCell(0, 1, asFill: true), 'filled');
+      expect(engine.applyCell(0, 2, asFill: true), 'filled');
+      expect(engine.applyCell(0, 3, asFill: true), 'line_complete');
+      expect(engine.markAt(0, 4), PicrossCellMark.crossed);
+
+      // Solve rest via hints
+      while (!engine.isSolved) {
+        final r = engine.applyHint();
+        expect(r, anyOf('hint', 'solved'));
+      }
+      expect(engine.caughtMonsters, contains(0));
+      expect(engine.totalScore, greaterThan(0));
+
+      final restored = PocketPicrossEngine();
+      restored.loadFromJson(engine.toJson());
+      expect(restored.isSolved, isTrue);
+      expect(restored.caughtMonsters, contains(0));
+    });
+  });
+
+  group('Passport Arcade v1.4.0 Widget Playtest (9 Games)', () {
     testWidgets(
-        'launches Metro Link, In-Flight Diner, Sky Yacht, and Neon Rhythm cleanly',
+        'launches Metro Link, In-Flight Diner, Sky Yacht, Neon Rhythm, Sky Sudoku, and Pocket Picross cleanly',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       final storage = await OfflineStorage.init();
@@ -313,7 +463,7 @@ void main() {
       await tester.pumpWidget(PassportArcadeApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.text('7 GAMES'), findsOneWidget);
+      expect(find.text('9 GAMES'), findsOneWidget);
 
       // Filter by 순발력 to launch Neon Runway Beat
       await tester.tap(find.text('순발력').first);
@@ -384,6 +534,58 @@ void main() {
       expect(find.textContaining('서울 메트로'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('metro_hint_btn')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      // Scroll down inside 퍼즐 filter to launch Sky Sudoku 60
+      final sudokuPlayBtn = find.byKey(const ValueKey('play_sky_sudoku'));
+      await tester.scrollUntilVisible(
+        sudokuPlayBtn,
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(sudokuPlayBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('STAGE 1 / 60'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('sudoku_hint_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sudoku_notes_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sudoku_stage_picker_btn')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('60'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('sudoku_pick_stage_15')));
+      await tester.pumpAndSettle();
+      expect(find.text('STAGE 16 / 60'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      // Launch Pocket Picross, tap hint, switch mode, open Monster Dex
+      final picrossPlayBtn = find.byKey(const ValueKey('play_pocket_picross'));
+      await tester.scrollUntilVisible(
+        picrossPlayBtn,
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(picrossPlayBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('#01 ???'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('picross_hint_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('picross_mode_cross')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('picross_dex_picker_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('몬스터 도감 (20종)'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('picross_dex_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('#02 ???'), findsOneWidget);
 
       controller.dispose();
     });
