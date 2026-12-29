@@ -7,6 +7,8 @@ import 'pocket_picross/pocket_picross_module.dart';
 import 'sky_glider/sky_glider_module.dart';
 import 'sky_sudoku/sky_sudoku_module.dart';
 import 'stamp_rush/stamp_rush_module.dart';
+import 'tap_hoops/tap_hoops_module.dart';
+import 'top_racer/top_racer_module.dart';
 import 'yacht_dice/yacht_dice_module.dart';
 
 /// Central mini-game library registry for Passport Arcade.
@@ -28,5 +30,7 @@ class GameRegistry {
     NeonRhythmModule(),
     SkySudokuModule(),
     PocketPicrossModule(),
+    TapHoopsModule(),
+    TopRacerModule(),
   ];
 }

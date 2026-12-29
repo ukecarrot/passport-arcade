@@ -224,7 +224,7 @@ class _MonsterPicrossStandaloneHomeState
                           ),
                         ),
                         child: const Text(
-                          'OFFLINE EDITION · v1.0.0',
+                          'OFFLINE EDITION · v1.1.0',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -313,7 +313,7 @@ class _MonsterPicrossStandaloneHomeState
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  '숫자 힌트로 숨겨진 포켓몬 스타일 픽셀 몬스터 20종을 포획하세요!',
+                  '숫자 힌트로 숨겨진 포켓몬 스타일 픽셀 몬스터 50종을 포획하세요!',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,

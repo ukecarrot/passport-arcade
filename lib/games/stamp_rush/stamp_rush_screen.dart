@@ -34,6 +34,10 @@ class _StampRushScreenState extends State<StampRushScreen>
   bool _feedbackPositive = true;
   Timer? _feedbackTimer;
 
+  bool _ruleAlertActive = false;
+  int _ruleChangeEpoch = 0;
+  Timer? _ruleAlertTimer;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +48,7 @@ class _StampRushScreenState extends State<StampRushScreen>
     widget.host.playSfx(GameSfx.tap);
     widget.host.triggerHaptic(GameHaptic.medium);
     widget.host.recordSessionStarted();
+    _ruleAlertTimer?.cancel();
     setState(() {
       _engine.reset(startImmediately: true);
       _isPaused = false;
@@ -52,6 +57,8 @@ class _StampRushScreenState extends State<StampRushScreen>
       _dragOffsetX = 0.0;
       _stampFlashLabel = null;
       _feedbackToast = null;
+      _ruleAlertActive = false;
+      _ruleChangeEpoch = 0;
     });
   }
 
@@ -79,6 +86,19 @@ class _StampRushScreenState extends State<StampRushScreen>
     if (mounted) setState(() => _isNewBest = isNew);
   }
 
+  void _triggerRuleChangeAlert() {
+    _ruleAlertTimer?.cancel();
+    _ruleAlertActive = true;
+    _ruleChangeEpoch++;
+    widget.host.playSfx(GameSfx.combo);
+    widget.host.triggerHaptic(GameHaptic.heavy);
+    _ruleAlertTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) {
+        setState(() => _ruleAlertActive = false);
+      }
+    });
+  }
+
   void _handleDecision({required bool approved}) {
     if (_isPaused || _engine.isGameOver) return;
     if (!_engine.isStarted) {
@@ -90,18 +110,22 @@ class _StampRushScreenState extends State<StampRushScreen>
 
     if (outcome.correct) {
       widget.host.playSfx(
-        outcome.timeBonusAdded > 0 ? GameSfx.combo : GameSfx.stamp,
+        outcome.timeBonusAdded > 0 || outcome.ruleChanged
+            ? GameSfx.combo
+            : GameSfx.stamp,
       );
       widget.host.triggerHaptic(
-        outcome.timeBonusAdded > 0 ? GameHaptic.heavy : GameHaptic.medium,
+        outcome.timeBonusAdded > 0 || outcome.ruleChanged
+            ? GameHaptic.heavy
+            : GameHaptic.medium,
       );
       _stampFlashLabel = approved ? 'APPROVED' : 'HOLD';
       _stampFlashColor = approved ? HubTheme.emerald : HubTheme.coral;
       _feedbackPositive = true;
-      _feedbackToast = outcome.timeBonusAdded > 0
-          ? '+${outcome.pointsDelta}점  ·  피버 보너스 +${outcome.timeBonusAdded.toInt()}초!'
-          : (outcome.ruleChanged
-              ? '+${outcome.pointsDelta}점  ·  새 심사 규정이 적용되었습니다!'
+      _feedbackToast = outcome.ruleChanged
+          ? '🚨 심사 규정 변경! 아래 새 조건을 확인하세요!'
+          : (outcome.timeBonusAdded > 0
+              ? '+${outcome.pointsDelta}점  ·  피버 보너스 +${outcome.timeBonusAdded.toInt()}초!'
               : '+${outcome.pointsDelta}점 (${outcome.reasonHint})');
     } else {
       widget.host.playSfx(GameSfx.error);
@@ -110,6 +134,10 @@ class _StampRushScreenState extends State<StampRushScreen>
       _stampFlashColor = HubTheme.danger;
       _feedbackPositive = false;
       _feedbackToast = '오심! (${outcome.reasonHint})  -3초';
+    }
+
+    if (outcome.ruleChanged) {
+      _triggerRuleChangeAlert();
     }
 
     // Check Passport Stamps
@@ -144,6 +172,7 @@ class _StampRushScreenState extends State<StampRushScreen>
   void dispose() {
     _ticker.dispose();
     _feedbackTimer?.cancel();
+    _ruleAlertTimer?.cancel();
     super.dispose();
   }
 
@@ -294,98 +323,45 @@ class _StampRushScreenState extends State<StampRushScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              // Active Gate LED Departure Rule Board
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A111D),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: HubTheme.gold.withValues(alpha: 0.65),
-                    width: 1.4,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: HubTheme.gold,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          '현재 입국심사 규정',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.0,
-                            color: HubTheme.gold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      rule.headline,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: HubTheme.cream,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      rule.subtext,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: HubTheme.mist,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              const SizedBox(height: 6),
               // Feedback toast slot
               SizedBox(
-                height: 30,
+                height: 26,
                 child: Center(
                   child: _feedbackToast != null
                       ? Text(
                           _feedbackToast!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: _feedbackPositive
-                                ? HubTheme.emerald
-                                : HubTheme.danger,
+                            color: _ruleAlertActive
+                                ? HubTheme.gold
+                                : (_feedbackPositive
+                                    ? HubTheme.emerald
+                                    : HubTheme.danger),
                           ),
                         )
                       : const Text(
                           '보딩패스를 좌/우로 스와이프하거나 아래 도장을 누르세요',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11, color: HubTheme.mist),
                         ),
                 ),
               ),
-              // Swipeable Boarding Pass Inspection Desk
+              // Swipeable Boarding Pass Inspection Desk (NOW ON TOP for instant eye scan!)
               Expanded(
                 child: Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: GestureDetector(
+                      key: const ValueKey('stamp_boarding_pass_card'),
                       onHorizontalDragUpdate: (details) {
-                        if (!_engine.isStarted || _isPaused || _engine.isGameOver) {
+                        if (!_engine.isStarted ||
+                            _isPaused ||
+                            _engine.isGameOver) {
                           return;
                         }
                         setState(() {
@@ -394,7 +370,9 @@ class _StampRushScreenState extends State<StampRushScreen>
                         });
                       },
                       onHorizontalDragEnd: (details) {
-                        if (!_engine.isStarted || _isPaused || _engine.isGameOver) {
+                        if (!_engine.isStarted ||
+                            _isPaused ||
+                            _engine.isGameOver) {
                           return;
                         }
                         if (_dragOffsetX > 60) {
@@ -455,9 +433,129 @@ class _StampRushScreenState extends State<StampRushScreen>
                   ),
                 ),
               ),
+              const SizedBox(height: 8),
+              // Active Gate LED Departure Rule Board (NOW RIGHT BELOW BOARDING PASS & ABOVE STAMP BUTTONS!)
+              TweenAnimationBuilder<double>(
+                key: ValueKey('stamp_rule_pop_$_ruleChangeEpoch'),
+                tween: Tween<double>(
+                  begin: _ruleChangeEpoch > 0 ? 1.08 : 1.0,
+                  end: 1.0,
+                ),
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.elasticOut,
+                builder: (context, scale, child) {
+                  return Transform.scale(scale: scale, child: child);
+                },
+                child: AnimatedContainer(
+                  key: const ValueKey('stamp_rule_card'),
+                  duration: const Duration(milliseconds: 260),
+                  width: double.infinity,
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _ruleAlertActive
+                        ? const Color(0xFF2D1E09)
+                        : const Color(0xFF0E182B),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: _ruleAlertActive
+                          ? HubTheme.coral
+                          : HubTheme.gold.withValues(alpha: 0.85),
+                      width: _ruleAlertActive ? 2.8 : 1.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (_ruleAlertActive
+                                ? HubTheme.coral
+                                : HubTheme.gold)
+                            .withValues(alpha: _ruleAlertActive ? 0.45 : 0.16),
+                        blurRadius: _ruleAlertActive ? 20 : 10,
+                        spreadRadius: _ruleAlertActive ? 2 : 0,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _ruleAlertActive
+                                  ? HubTheme.coral
+                                  : HubTheme.gold.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _ruleAlertActive
+                                      ? Icons.notifications_active_rounded
+                                      : Icons.gavel_rounded,
+                                  size: 13,
+                                  color: _ruleAlertActive
+                                      ? Colors.white
+                                      : HubTheme.gold,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _ruleAlertActive
+                                      ? 'NEW! 심사 규정 변경됨'
+                                      : '현재 입국심사 조건',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.6,
+                                    color: _ruleAlertActive
+                                        ? Colors.white
+                                        : HubTheme.gold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        rule.headline,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w900,
+                          color: _ruleAlertActive
+                              ? const Color(0xFFFFF7D6)
+                              : HubTheme.cream,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        rule.subtext,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _ruleAlertActive
+                              ? const Color(0xFFFDE68A)
+                              : HubTheme.mist,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
               // Dual Rubber Stamp Buttons
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+                padding: const EdgeInsets.fromLTRB(18, 2, 18, 16),
                 child: Row(
                   children: [
                     Expanded(
@@ -467,7 +565,7 @@ class _StampRushScreenState extends State<StampRushScreen>
                         style: FilledButton.styleFrom(
                           backgroundColor: HubTheme.coral,
                           foregroundColor: HubTheme.cream,
-                          padding: const EdgeInsets.symmetric(vertical: 18),
+                          padding: const EdgeInsets.symmetric(vertical: 17),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -490,7 +588,7 @@ class _StampRushScreenState extends State<StampRushScreen>
                         style: FilledButton.styleFrom(
                           backgroundColor: HubTheme.emerald,
                           foregroundColor: HubTheme.cabinBg,
-                          padding: const EdgeInsets.symmetric(vertical: 18),
+                          padding: const EdgeInsets.symmetric(vertical: 17),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -546,7 +644,7 @@ class _StampRushScreenState extends State<StampRushScreen>
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        '60초 동안 상단 규정에 맞춰 탑승권을 심사하세요!\n5연속 정답마다 피버 배율과 +2초 보너스가 주어집니다.',
+                        '60초 동안 탑승권 아래 심사 조건에 맞춰 승인/보류를 판별하세요!\n조건이 바뀌면 강조 알림이 반짝입니다.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13,

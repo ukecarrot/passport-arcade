@@ -42,8 +42,8 @@ android {
         create("picross") {
             dimension = "edition"
             applicationId = "com.voyagearcade.monster_picross"
-            versionCode = 1
-            versionName = "1.0.0"
+            versionCode = 2
+            versionName = "1.1.0"
             manifestPlaceholders["appName"] = "몬스터 피크로스"
         }
     }

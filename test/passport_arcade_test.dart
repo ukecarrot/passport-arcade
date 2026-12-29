@@ -15,6 +15,8 @@ import 'package:passport_arcade/games/pocket_picross/picross_engine.dart';
 import 'package:passport_arcade/games/sky_glider/sky_glider_engine.dart';
 import 'package:passport_arcade/games/sky_sudoku/sudoku_engine.dart';
 import 'package:passport_arcade/games/stamp_rush/stamp_rush_engine.dart';
+import 'package:passport_arcade/games/tap_hoops/tap_hoops_engine.dart';
+import 'package:passport_arcade/games/top_racer/top_racer_engine.dart';
 import 'package:passport_arcade/games/yacht_dice/yacht_dice_engine.dart';
 import 'package:passport_arcade/hub/services/hub_controller.dart';
 import 'package:passport_arcade/hub/services/offline_storage.dart';
@@ -26,9 +28,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Hub SDK & GameRegistry integrity', () {
-    test('all 9 registered mini-games have unique IDs and unique stamp IDs',
+    test('all 11 registered mini-games have unique IDs and unique stamp IDs',
         () {
-      expect(GameRegistry.modules.length, 9);
+      expect(GameRegistry.modules.length, 11);
       final gameIds = <String>{};
       final stampIds = <String>{};
       for (final m in GameRegistry.modules) {
@@ -41,7 +43,7 @@ void main() {
               reason: 'Duplicate stamp id: ${s.id}');
         }
       }
-      expect(stampIds.length, 27);
+      expect(stampIds.length, 33);
     });
 
     test('OfflineStorage persists scores, stamps, and JSON resume states',
@@ -377,10 +379,10 @@ void main() {
     });
   });
 
-  group('PocketPicrossEngine 20-monster catalog & nonogram logic', () {
-    test('all 20 pocket monster puzzles have valid dimensions, colors & clues',
+  group('PocketPicrossEngine 50-monster catalog & nonogram logic', () {
+    test('all 50 pocket monster puzzles have valid dimensions, colors & clues',
         () {
-      expect(PicrossCatalog.monsters.length, 20);
+      expect(PicrossCatalog.monsters.length, 50);
       final ids = <String>{};
       final engine = PocketPicrossEngine();
       for (int i = 0; i < PicrossCatalog.monsters.length; i++) {
@@ -444,7 +446,7 @@ void main() {
     });
   });
 
-  group('Passport Arcade v1.4.0 Widget Playtest (9 Games)', () {
+  group('Passport Arcade v1.5.0 Widget Playtest (11 Games)', () {
     testWidgets(
         'launches Metro Link, In-Flight Diner, Sky Yacht, Neon Rhythm, Sky Sudoku, and Pocket Picross cleanly',
         (tester) async {
@@ -464,7 +466,7 @@ void main() {
       await tester.pumpWidget(PassportArcadeApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.text('9 GAMES'), findsOneWidget);
+      expect(find.text('11 GAMES'), findsOneWidget);
 
       // Filter by 순발력 to launch Neon Runway Beat
       await tester.tap(find.text('순발력').first);
@@ -583,7 +585,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('picross_dex_picker_btn')));
       await tester.pumpAndSettle();
-      expect(find.text('몬스터 도감 (20종)'), findsOneWidget);
+      expect(find.text('몬스터 도감 (50종)'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('picross_dex_1')));
       await tester.pumpAndSettle();
       expect(find.text('#02 ???'), findsOneWidget);
@@ -791,7 +793,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('몬스터 피크로스'), findsOneWidget);
-      expect(find.text('0 / 20'), findsOneWidget);
+      expect(find.text('0 / 50'), findsOneWidget);
 
       // Launch straight into gameplay from standalone title screen
       await tester.tap(
@@ -879,6 +881,142 @@ void main() {
       expect(find.byKey(const ValueKey('packer_tray_0')), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 1200));
+      controller.dispose();
+    });
+  });
+
+  group('v1.5.0 Stamp Rush UX, Tap Basketball & Top-View Racing', () {
+    test('TapHoopsEngine scores clean swish, activates fire streak, and ends on shot clock',
+        () {
+      final engine = TapHoopsEngine(seed: 17);
+      engine.reset(startImmediately: true);
+      engine.tapJump();
+      expect(engine.ballVy, lessThan(0));
+
+      // Place ball cleanly above hoop mouth moving downward without touching rim
+      engine.ballX = engine.hoopCenterX;
+      engine.ballY = engine.hoopY - 0.01;
+      engine.ballVy = 0.6;
+      engine.touchedRimThisShot = false;
+      final events = engine.step(0.03);
+      expect(events, contains(TapHoopsEvent.scoreSwish));
+      expect(engine.score, greaterThanOrEqualTo(2));
+      expect(engine.swishCount, 1);
+
+      // Expire shot clock
+      for (int i = 0; i < 400 && !engine.isGameOver; i++) {
+        engine.step(0.04);
+      }
+      expect(engine.isGameOver, isTrue);
+    });
+
+    test('TopRacerEngine builds 3 closed circuits, moves player/AI, and boosts nitro',
+        () {
+      final engine = TopRacerEngine(seed: 9);
+      for (int c = 0; c < TopRacerEngine.circuits.length; c++) {
+        engine.selectCircuit(c);
+        expect(engine.centerline.length, greaterThan(100));
+        expect(engine.cars.length, 4);
+      }
+
+      engine.selectCircuit(0);
+      engine.resetRace(startImmediately: true);
+      engine.triggerBoost();
+      expect(engine.player.isBoosting, isTrue);
+      final startX = engine.player.x;
+      for (int i = 0; i < 30; i++) {
+        engine.step(0.016);
+      }
+      expect(engine.player.speed, greaterThan(100));
+      expect((engine.player.x - startX).abs(), greaterThan(5));
+    });
+
+    testWidgets(
+        'verifies Stamp Rush Boarding Pass is above Rule Card, and launches Tap Hoops & Top Racer',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await OfflineStorage.init();
+      final controller = HubController(
+        storage: storage,
+        modules: GameRegistry.modules,
+        soundManager: SoundManager(enabled: false),
+        autoCheckUpdates: false,
+      );
+
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(PassportArcadeApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      // 1. Launch Stamp Rush and verify Boarding Pass is vertically ABOVE Rule Card!
+      final stampBtn = find.byKey(const ValueKey('play_stamp_rush'));
+      await tester.scrollUntilVisible(
+        stampBtn,
+        280,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(stampBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('stamp_start_btn')));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final passY = tester
+          .getCenter(find.byKey(const ValueKey('stamp_boarding_pass_card')))
+          .dy;
+      final ruleY =
+          tester.getCenter(find.byKey(const ValueKey('stamp_rule_card'))).dy;
+      expect(passY, lessThan(ruleY),
+          reason: 'Boarding pass should appear ABOVE the customs rule card');
+
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      // 2. Scroll down to launch Sky Dunk Tap (Tap Hoops)
+      final hoopsBtn = find.byKey(const ValueKey('play_tap_hoops'));
+      await tester.scrollUntilVisible(
+        hoopsBtn,
+        320,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(hoopsBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('hoops_start_btn')));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.byKey(const ValueKey('hoops_court_tap_area')));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      // 3. Launch Grand Prix Top Racer, pick circuit 1, start race, tap Nitro
+      final racerBtn = find.byKey(const ValueKey('play_top_racer'));
+      await tester.scrollUntilVisible(
+        racerBtn,
+        280,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(racerBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('racer_circuit_1')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('racer_start_btn')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const ValueKey('racer_steer_left')), findsOneWidget);
+      expect(find.byKey(const ValueKey('racer_steer_right')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('racer_nitro_btn')));
+      await tester.pump(const Duration(milliseconds: 150));
+
       controller.dispose();
     });
   });

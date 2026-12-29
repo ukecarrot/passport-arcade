@@ -272,12 +272,12 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                         size: 22,
                       ),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          '몬스터 도감 (20종)',
+                          '몬스터 도감 (${PicrossCatalog.monsters.length}종)',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
                             color: HubTheme.cream,
@@ -482,7 +482,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                         ),
                       ),
                       Text(
-                        '${_engine.caughtMonsters.length}/20',
+                        '${_engine.caughtMonsters.length}/${PicrossCatalog.monsters.length}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
@@ -937,7 +937,8 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                 children: [
                   _MiniStatChip(
                     label: '도감',
-                    value: '${_engine.caughtMonsters.length}/20',
+                    value:
+                        '${_engine.caughtMonsters.length}/${PicrossCatalog.monsters.length}',
                     color: HubTheme.emerald,
                   ),
                   const SizedBox(width: 8),
