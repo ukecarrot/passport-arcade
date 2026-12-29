@@ -2,7 +2,7 @@ name: passport_arcade
 description: "Passport Arcade — Offline Travel Mini-Game Hub & Modular Game Library."
 publish_to: 'none'
 
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.14.0
@@ -25,3 +25,4 @@ flutter:
   assets:
     - assets/images/
     - assets/sfx/
+    - assets/music/

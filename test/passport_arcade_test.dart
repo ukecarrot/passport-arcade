@@ -4,6 +4,7 @@ import 'package:passport_arcade/games/carry_on_packer/packer_engine.dart';
 import 'package:passport_arcade/games/game_registry.dart';
 import 'package:passport_arcade/games/inflight_tycoon/inflight_tycoon_engine.dart';
 import 'package:passport_arcade/games/metro_link/metro_link_engine.dart';
+import 'package:passport_arcade/games/neon_rhythm/neon_rhythm_engine.dart';
 import 'package:passport_arcade/games/sky_glider/sky_glider_engine.dart';
 import 'package:passport_arcade/games/stamp_rush/stamp_rush_engine.dart';
 import 'package:passport_arcade/games/yacht_dice/yacht_dice_engine.dart';
@@ -15,9 +16,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Hub SDK & GameRegistry integrity', () {
-    test('all 6 registered mini-games have unique IDs and unique stamp IDs',
+    test('all 7 registered mini-games have unique IDs and unique stamp IDs',
         () {
-      expect(GameRegistry.modules.length, 6);
+      expect(GameRegistry.modules.length, 7);
       final gameIds = <String>{};
       final stampIds = <String>{};
       for (final m in GameRegistry.modules) {
@@ -30,7 +31,7 @@ void main() {
               reason: 'Duplicate stamp id: ${s.id}');
         }
       }
-      expect(stampIds.length, 18);
+      expect(stampIds.length, 21);
     });
 
     test('OfflineStorage persists scores, stamps, and JSON resume states',
@@ -250,8 +251,39 @@ void main() {
     });
   });
 
-  group('Passport Arcade v1.1.0 Widget Playtest (New Games)', () {
-    testWidgets('launches Metro Link, In-Flight Diner, and Sky Yacht cleanly',
+  group('NeonRhythmEngine charts, judgment & rank', () {
+    test('generates valid charts for all 3 tracks and awards S+ Full Combo', () {
+      final engine = NeonRhythmEngine();
+      for (var t = 0; t < NeonRhythmEngine.tracks.length; t++) {
+        engine.selectTrack(t);
+        engine.startSong();
+        expect(engine.notes.length, greaterThanOrEqualTo(60));
+        for (final n in engine.notes) {
+          expect(n.lane >= 0 && n.lane < 4, isTrue);
+          expect(n.timeSeconds, greaterThan(0));
+          expect(n.timeSeconds, lessThan(engine.track.durationSeconds));
+        }
+      }
+
+      // Play track 0 with exact PERFECT hits
+      engine.selectTrack(0);
+      engine.startSong();
+      for (final n in engine.notes) {
+        engine.songTime = n.timeSeconds;
+        expect(engine.tapLane(n.lane), HitJudgment.perfect);
+      }
+      engine.songTime = engine.track.durationSeconds + 0.1;
+      final end = engine.step(0.02);
+      expect(end.finished, isTrue);
+      expect(engine.isFullCombo, isTrue);
+      expect(engine.currentRank, 'S+');
+      expect(engine.recordFor('seoul_lofi').fullCombo, isTrue);
+    });
+  });
+
+  group('Passport Arcade v1.2.0 Widget Playtest (New Games)', () {
+    testWidgets(
+        'launches Metro Link, In-Flight Diner, Sky Yacht, and Neon Rhythm cleanly',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       final storage = await OfflineStorage.init();
@@ -268,7 +300,25 @@ void main() {
       await tester.pumpWidget(PassportArcadeApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.text('6 GAMES'), findsOneWidget);
+      expect(find.text('7 GAMES'), findsOneWidget);
+
+      // Filter by 순발력 to launch Neon Runway Beat
+      await tester.tap(find.text('순발력').first);
+      await tester.pumpAndSettle();
+      expect(find.text('네온 런웨이 비트'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('play_neon_rhythm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const ValueKey('rhythm_track_1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rhythm_speed_btn')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rhythm_start_btn')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
 
       // Scroll horizontal filter bar slightly to expose 전략 chip squarely
       await tester.drag(
@@ -276,7 +326,7 @@ void main() {
         const Offset(-140, 0),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('전략'));
+      await tester.tap(find.text('전략').first);
       await tester.pumpAndSettle();
       expect(find.text('기내식 타이쿤'), findsOneWidget);
       expect(find.text('스카이 야추'), findsOneWidget);
@@ -314,7 +364,7 @@ void main() {
         const Offset(140, 0),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('퍼즐'));
+      await tester.tap(find.text('퍼즐').first);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('play_metro_link')));
       await tester.pumpAndSettle();
