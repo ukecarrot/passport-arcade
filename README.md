@@ -1,0 +1,56 @@
+# Passport Arcade (패스포트 아케이드)
+
+여행 중 비행기 모드·지하철·공항 대기 시간에도 **100% 오프라인**으로 즐길 수 있는 모듈형 여행 미니게임 허브 앱입니다.
+
+## 주요 특징
+
+- **100% 오프라인 동작**: 네트워크 권한 없이 비행기 모드에서도 즉시 플레이 가능 (내장 WAV 효과음 + 로컬 기록/스탬프/자동 저장)
+- **모듈형 미니게임 라이브러리 아키텍처 (`Hub SDK`)**: `MiniGameModule` 인터페이스로 새로운 게임을 플러그인처럼 계속 추가 가능
+- **여권 스탬프(업적) 시스템**: 각 게임이 선언한 여행지 스탬프(ICN, NRT, CDG, SIN, JFK 등)가 자동으로 허브 여권 탭에 연동
+- **한 손 세로 플레이 최적화**: 다크 캐빈 UI + 안드로이드 햅틱 피드백 지원
+
+## 탑재된 미니게임 라이브러리 (v1.0.0)
+
+| Gate | 게임명 | 장르 | 핵심 플레이 |
+| :--- | :--- | :--- | :--- |
+| **GATE A1** | **스카이 글라이더** (*Sky Glider*) | 액션 · 한손 | 한 손 드래그로 먹구름과 열기구를 피하고 아슬아슬 회피로 슬립스트림 콤보 & 제트기류 부스트 발동 |
+| **GATE B4** | **기내 수하물 패커** (*Carry-On Packer*) | 퍼즐 · 전략 | 8×8 기내 캐리어에 여권·카메라·목베개 등 여행 짐을 채워 가로/세로 줄을 비우는 공간 퍼즐 (중간 자동저장/이어하기 지원) |
+| **GATE C7** | **입국심사 스탬프 러시** (*Stamp Rush*) | 순발력 · 판단 | 60초 동안 바뀌는 공항 심사 규정에 맞춰 탑승권을 승인/보류 스탬프로 판별하는 스피드 아케이드 |
+
+## Android 폰에 APK 설치하기
+
+1. GitHub **Releases** 페이지에서 최신 `passport-arcade-v*.apk` 파일을 스마트폰으로 다운로드합니다.
+2. 다운로드한 APK 파일을 탭해 설치합니다. ("알 수 없는 앱 설치 허용" 안내가 나오면 브라우저/파일 앱 권한을 1회 허용해 주세요.)
+3. 설치 후 비행기 모드에서도 오프라인으로 바로 플레이할 수 있습니다!
+
+## 프로젝트 구조
+
+```text
+lib/
+├── main.dart                     # 앱 진입점 (세로 모드 고정, 오프라인 스토리지 초기화)
+├── hub_sdk/                      # 미니게임 플러그인 공용 SDK
+│   ├── mini_game_module.dart     # MiniGameModule, MiniGameMetadata, StampDefinition
+│   ├── game_host_bridge.dart     # 점수, 스탬프, 오프라인 상태 저장, SFX, 햅틱 브리지
+│   └── game_sfx.dart             # 표준 효과음/햅틱 열거형
+├── hub/                          # Passport Arcade 허브 UI & 서비스
+│   ├── theme/hub_theme.dart      # Midnight Cabin Lounge 테마
+│   ├── services/                 # OfflineStorage, SoundManager, HubController
+│   ├── widgets/                  # GameBoardingCard, PassportStampBadge, GameShell
+│   └── screens/                  # HubHomeScreen, PassportTab, GameHostScreen
+└── games/                        # 독립 미니게임 라이브러리 폴더
+    ├── game_registry.dart        # 새 게임을 등록하는 중앙 레지스트리 (1줄 추가)
+    ├── sky_glider/               # 스카이 글라이더 (엔진 + 60fps CustomPainter + 화면)
+    ├── carry_on_packer/          # 기내 수하물 패커 (8x8 엔진 + 드래그/탭 UI + 자동저장)
+    └── stamp_rush/               # 입국심사 스탬프 러시 (규정 엔진 + 스와이프/스탬프 UI)
+```
+
+새로운 미니게임을 라이브러리에 추가하는 방법은 [ADDING_A_GAME.md](./ADDING_A_GAME.md)를 참고하세요.
+
+## 개발 & 빌드 명령어
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```

@@ -1,0 +1,20 @@
+import '../hub_sdk/hub_sdk.dart';
+import 'carry_on_packer/carry_on_packer_module.dart';
+import 'sky_glider/sky_glider_module.dart';
+import 'stamp_rush/stamp_rush_module.dart';
+
+/// Central mini-game library registry for Passport Arcade.
+///
+/// To expand the library with a new travel mini-game:
+/// 1. Implement [MiniGameModule] inside `lib/games/<game_id>/`.
+/// 2. Add one `const YourGameModule()` entry to [modules] below.
+///
+/// The Hub library shelf, genre filters, offline high-score tracker,
+/// mid-game save slots, and Travel Passport stamps wire up automatically.
+class GameRegistry {
+  static const List<MiniGameModule> modules = <MiniGameModule>[
+    SkyGliderModule(),
+    CarryOnPackerModule(),
+    StampRushModule(),
+  ];
+}
