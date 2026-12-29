@@ -1,9 +1,13 @@
-name: Build Offline Android APK
+name: Build & Release Offline Android APK
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -29,11 +33,43 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Build Release APK
+      - name: Build Universal Release APK
         run: flutter build apk --release
 
-      - name: Upload APK artifact
+      - name: Build ARM64 Release APK (Lightweight)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Prepare Release Files
+        run: |
+          TAG="${GITHUB_REF_NAME:-latest}"
+          mkdir -p release_assets
+          cp build/app/outputs/flutter-apk/app-release.apk "release_assets/passport-arcade-${TAG}-arm64.apk"
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "release_assets/passport-arcade-${TAG}-universal.apk"
+
+      - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: passport-arcade-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: release_assets/*.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Passport Arcade ${{ github.ref_name }} — 오프라인 여행 미니게임 허브 (APK)"
+          body: |
+            ## Passport Arcade ${{ github.ref_name }} (Android Offline APK)
+
+            여행 중 비행기 모드에서도 **100% 오프라인**으로 즐길 수 있는 모듈형 여행 미니게임 허브 앱입니다.
+
+            ### 탑재 미니게임 (3종)
+            - **GATE A1 · 스카이 글라이더 (Sky Glider)**: 한 손 드래그 슬립스트림 비행 액션
+            - **GATE B4 · 기내 수하물 패커 (Carry-On Packer)**: 8×8 캐리어 공간 퍼즐 (중간 자동저장/이어하기 지원)
+            - **GATE C7 · 입국심사 스탬프 러시 (Stamp Rush)**: 60초 스피드 탑승권 심사 아케이드
+
+            ### 안드로이드 설치 방법
+            1. 대부분의 최신 안드로이드 폰(갤럭시/픽셀 등)은 가벼운 **`arm64.apk`** 를, 구형/태블릿 포함 범용 설치는 **`universal.apk`** 를 다운로드하세요.
+            2. 다운로드한 APK 파일을 탭해 설치하면 비행기 모드에서도 오프라인으로 바로 플레이할 수 있습니다!
+          files: |
+            release_assets/*.apk
