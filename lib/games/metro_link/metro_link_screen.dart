@@ -349,6 +349,10 @@ class _MetroLinkScreenState extends State<MetroLinkScreen> {
                                 _engine.endDrag();
                                 setState(() {});
                               },
+                              onPanCancel: () {
+                                _engine.endDrag();
+                                setState(() {});
+                              },
                               child: CustomPaint(
                                 painter: MetroLinkPainter(engine: _engine),
                                 child: const SizedBox.expand(),

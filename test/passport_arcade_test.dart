@@ -815,4 +815,71 @@ void main() {
       expect(find.text('이어서 플레이하기'), findsOneWidget);
     });
   });
+
+  group('Carry-On Packer drag-drop regression', () {
+    testWidgets(
+        'clears floating dragged piece cleanly when dropped on an invalid/occupied board spot',
+        (tester) async {
+      // Seed an active board where rows 0..5 are occupied (so dropping on (3,3) fails)
+      // while a 2x2 pocket at (6..7, 6..7) keeps the game playable.
+      final fullBoard = List<List<int>>.generate(
+        8,
+        (r) => List<int>.generate(8, (c) => (r >= 6 && c >= 6) ? 0 : 1),
+      );
+      SharedPreferences.setMockInitialValues({});
+      final storage = await OfflineStorage.init();
+      await storage.saveGameState('carry_on_packer', {
+        'board': fullBoard,
+        'tray': [7, 7, 7], // 2x2 squares cannot fit in a single (7,7) empty cell
+        'score': 120,
+        'streak': 0,
+        'linesClearedTotal': 0,
+        'maxMultiClear': 0,
+        'rerollTokens': 1,
+        'isGameOver': false,
+      });
+      final controller = HubController(
+        storage: storage,
+        modules: GameRegistry.modules,
+        soundManager: SoundManager(enabled: false),
+        autoCheckUpdates: false,
+      );
+
+      // Test on a wide foldable-like viewport (800x840) matching user screenshot!
+      tester.view.physicalSize = const Size(800, 840);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(PassportArcadeApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('play_carry_on_packer')));
+      await tester.pumpAndSettle();
+
+      // Start dragging tray slot 0 onto occupied cell (3, 3)
+      final trayCenter =
+          tester.getCenter(find.byKey(const ValueKey('packer_tray_0')));
+      final boardCellCenter =
+          tester.getCenter(find.byKey(const ValueKey('packer_cell_3_3')));
+
+      final gesture = await tester.startGesture(trayCenter);
+      await tester.pump();
+      await gesture.moveTo(boardCellCenter.translate(0, 68));
+      await tester.pump();
+
+      // While dragging, floating piece preview is visible
+      expect(find.byKey(const ValueKey('packer_floating_piece')), findsOneWidget);
+
+      // Release on the invalid/occupied cell — piece MUST NOT freeze in mid-air!
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('packer_floating_piece')), findsNothing);
+
+      // Tray slot 0 must remain intact (not consumed) and ready for next drag!
+      expect(find.byKey(const ValueKey('packer_tray_0')), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 1200));
+      controller.dispose();
+    });
+  });
 }

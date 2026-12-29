@@ -77,6 +77,14 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
     });
   }
 
+  double _boardCellSize() {
+    final renderBox =
+        _boardKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null || renderBox.size.width <= 0) return 34.0;
+    return (renderBox.size.width / CarryOnPackerEngine.boardSize)
+        .clamp(24.0, 64.0);
+  }
+
   (int row, int col)? _globalOffsetToBoardAnchor(
     Offset globalPos,
     TravelItemPiece piece,
@@ -93,9 +101,41 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
         local.dy > renderBox.size.height + cellSize) {
       return null;
     }
-    final col = ((local.dx / cellSize) - (piece.cols - 1) / 2.0).round();
-    final row = ((local.dy / cellSize) - (piece.rows - 1) / 2.0).round();
-    return (row, col);
+    final exactCol = (local.dx / cellSize) - (piece.cols / 2.0);
+    final exactRow = (local.dy / cellSize) - (piece.rows / 2.0);
+    final roundRow = exactRow.round();
+    final roundCol = exactCol.round();
+
+    if (_engine.canPlace(piece, roundRow, roundCol)) {
+      return (roundRow, roundCol);
+    }
+
+    // Smart magnetic snap: if slightly misaligned near a valid slot (<= 0.78 cells),
+    // snap smoothly to the closest legal cell so tight gaps feel effortless.
+    (int, int)? bestSnap;
+    double bestDistSq = 0.78 * 0.78;
+    for (int dr = -1; dr <= 1; dr++) {
+      for (int dc = -1; dc <= 1; dc++) {
+        if (dr == 0 && dc == 0) continue;
+        final candR = roundRow + dr;
+        final candC = roundCol + dc;
+        if (!_engine.canPlace(piece, candR, candC)) continue;
+        final dR = candR - exactRow;
+        final dC = candC - exactCol;
+        final distSq = dR * dR + dC * dC;
+        if (distSq <= bestDistSq) {
+          bestDistSq = distSq;
+          bestSnap = (candR, candC);
+        }
+      }
+    }
+    return bestSnap ?? (roundRow, roundCol);
+  }
+
+  void _clearDragState() {
+    _draggingTrayIndex = null;
+    _dragGlobalPos = null;
+    _hoverAnchor = null;
   }
 
   Future<void> _commitPlacement(int trayIndex, int row, int col) async {
@@ -103,6 +143,9 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
     if (!result.placed) {
       widget.host.playSfx(GameSfx.error);
       widget.host.triggerHaptic(GameHaptic.light);
+      if (mounted) {
+        setState(_clearDragState);
+      }
       return;
     }
 
@@ -152,9 +195,7 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
     if (mounted) {
       setState(() {
         _selectedTrayIndex = null;
-        _draggingTrayIndex = null;
-        _dragGlobalPos = null;
-        _hoverAnchor = null;
+        _clearDragState();
       });
     }
   }
@@ -166,6 +207,7 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
       widget.host.saveGameState(_engine.toJson());
       setState(() {
         _selectedTrayIndex = null;
+        _clearDragState();
         _bannerText = '새 여행 짐으로 재배치했습니다!';
       });
       _clearBannerSoon();
@@ -540,22 +582,27 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
             ],
           ),
         ),
-        // Floating Dragged Piece visual (lifted above thumb)
+        // Floating Dragged Piece visual (lifted above thumb, matched to board cell scale)
         if (_draggingTrayIndex != null &&
             _dragGlobalPos != null &&
             _engine.tray[_draggingTrayIndex!] != null)
           Positioned(
+            key: const ValueKey('packer_floating_piece'),
             left: _dragGlobalPos!.dx -
-                (_engine.tray[_draggingTrayIndex!]!.cols * 28) / 2,
+                (_engine.tray[_draggingTrayIndex!]!.cols *
+                        (_boardCellSize() * 0.86).clamp(24.0, 56.0)) /
+                    2,
             top: _dragGlobalPos!.dy -
                 68 -
-                (_engine.tray[_draggingTrayIndex!]!.rows * 28) / 2,
+                (_engine.tray[_draggingTrayIndex!]!.rows *
+                        (_boardCellSize() * 0.86).clamp(24.0, 56.0)) /
+                    2,
             child: IgnorePointer(
               child: Opacity(
-                opacity: 0.92,
+                opacity: 0.9,
                 child: _PieceMiniPreview(
                   piece: _engine.tray[_draggingTrayIndex!]!,
-                  cellSize: 28,
+                  cellSize: (_boardCellSize() * 0.86).clamp(24.0, 56.0),
                 ),
               ),
             ),
@@ -617,6 +664,7 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
         widget.host.playSfx(GameSfx.tap);
         widget.host.triggerHaptic(GameHaptic.selection);
         setState(() {
+          _clearDragState();
           _selectedTrayIndex = isSelected ? null : index;
         });
       },
@@ -631,6 +679,7 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
         });
       },
       onPanUpdate: (details) {
+        if (_draggingTrayIndex != index) return;
         setState(() {
           _dragGlobalPos = details.globalPosition;
           _hoverAnchor =
@@ -639,22 +688,13 @@ class _CarryOnPackerScreenState extends State<CarryOnPackerScreen> {
       },
       onPanEnd: (_) {
         final anchor = _hoverAnchor;
+        setState(_clearDragState);
         if (anchor != null) {
           _commitPlacement(index, anchor.$1, anchor.$2);
-        } else {
-          setState(() {
-            _draggingTrayIndex = null;
-            _dragGlobalPos = null;
-            _hoverAnchor = null;
-          });
         }
       },
       onPanCancel: () {
-        setState(() {
-          _draggingTrayIndex = null;
-          _dragGlobalPos = null;
-          _hoverAnchor = null;
-        });
+        setState(_clearDragState);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
