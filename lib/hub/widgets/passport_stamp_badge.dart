@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../hub_sdk/hub_sdk.dart';
+import '../services/app_l10n.dart';
 import '../theme/hub_theme.dart';
 
 /// Vintage aviation ink-stamp badge shown inside the Travel Passport tab.
@@ -71,7 +72,7 @@ class PassportStampBadge extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            stamp.title,
+            AppL10n.stampTitle(stamp),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -83,7 +84,7 @@ class PassportStampBadge extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            stamp.description,
+            AppL10n.stampDesc(stamp),
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

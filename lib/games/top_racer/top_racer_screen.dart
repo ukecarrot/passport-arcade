@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../hub/services/app_l10n.dart';
 import '../../hub/theme/hub_theme.dart';
 import '../../hub/widgets/game_shell.dart';
 import '../../hub_sdk/hub_sdk.dart';
@@ -292,7 +293,7 @@ class _TopRacerScreenState extends State<TopRacerScreen>
                           child: _SteerPadButton(
                             key: const ValueKey('racer_steer_left'),
                             icon: Icons.turn_left_rounded,
-                            label: '좌회전',
+                            label: AppL10n.t('좌회전', 'LEFT', 'KALIWA'),
                             pressed: _leftPressed,
                             accent: accent,
                             onPressChanged: (down) {
@@ -324,7 +325,7 @@ class _TopRacerScreenState extends State<TopRacerScreen>
                           child: _SteerPadButton(
                             key: const ValueKey('racer_steer_right'),
                             icon: Icons.turn_right_rounded,
-                            label: '우회전',
+                            label: AppL10n.t('우회전', 'RIGHT', 'KANAN'),
                             pressed: _rightPressed,
                             accent: accent,
                             onPressChanged: (down) {
@@ -365,19 +366,28 @@ class _TopRacerScreenState extends State<TopRacerScreen>
                           size: 44,
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          '그랑프리 탑 레이서',
-                          style: TextStyle(
+                        Text(
+                          AppL10n.t(
+                            '그랑프리 탑 레이서',
+                            'Grand Prix Top Racer',
+                            'Grand Prix Top Racer',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: HubTheme.cream,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          '자동 가속 · 좌/우 스티어링 + 드리프트 니트로로 3랩 우승에 도전하세요!',
+                        Text(
+                          AppL10n.t(
+                            '자동 가속 · 좌/우 스티어링 + 드리프트 니트로로 3랩 우승에 도전하세요!',
+                            'Auto-accelerate · Steer left/right & fire Drift Nitro to win 3 laps!',
+                            'Awtomatikong takbo · Lumiko at gamitin ang Drift Nitro para manalo ng 3 lap!',
+                          ),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12.5,
                             color: HubTheme.mist,
                             height: 1.4,
@@ -404,9 +414,13 @@ class _TopRacerScreenState extends State<TopRacerScreen>
                               ),
                             ),
                             icon: const Icon(Icons.flag_rounded),
-                            label: const Text(
-                              '레이스 출발!',
-                              style: TextStyle(
+                            label: Text(
+                              AppL10n.t(
+                                '레이스 출발!',
+                                'Start Race!',
+                                'Simulan ang Karera!',
+                              ),
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 15,
                               ),

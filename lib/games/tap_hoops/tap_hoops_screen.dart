@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../hub/services/app_l10n.dart';
 import '../../hub/theme/hub_theme.dart';
 import '../../hub/widgets/game_shell.dart';
 import '../../hub_sdk/hub_sdk.dart';
@@ -292,19 +293,27 @@ class _TapHoopsScreenState extends State<TapHoopsScreen>
                         size: 48,
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        '스카이 덩크 탭',
-                        style: TextStyle(
+                      Text(
+                        AppL10n.t(
+                          '스카이 덩크 탭',
+                          'Sky Dunk Tap',
+                          'Sky Dunk Tap',
+                        ),
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: HubTheme.cream,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        '화면을 탭해 농구공을 튀겨 림에 꽂아 넣으세요!\n림에 닿지 않는 클린샷(SWISH)을 연속 성공하면 불꽃 배율이 발동합니다.',
+                      Text(
+                        AppL10n.t(
+                          '화면을 탭해 농구공을 튀겨 림에 꽂아 넣으세요!\n림에 닿지 않는 클린샷(SWISH)을 연속 성공하면 불꽃 배율이 발동합니다.',
+                          'Tap anywhere to bounce the ball into the hoop!\nChain clean SWISH shots to ignite the fire multiplier.',
+                          'Pindutin ang screen para maipasok ang bola sa ring!\nSunod-sunod na SWISH para sa apoy na combo multiplier.',
+                        ),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13,
                           color: HubTheme.mist,
                           height: 1.45,
@@ -325,9 +334,13 @@ class _TapHoopsScreenState extends State<TapHoopsScreen>
                             ),
                           ),
                           icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text(
-                            '슛 시작하기',
-                            style: TextStyle(
+                          label: Text(
+                            AppL10n.t(
+                              '슛 시작하기',
+                              'Start Shooting',
+                              'Simulan ang Shoot',
+                            ),
+                            style: const TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 15,
                             ),
@@ -344,7 +357,11 @@ class _TapHoopsScreenState extends State<TapHoopsScreen>
         if (_isPaused && !_engine.isGameOver)
           Positioned.fill(
             child: GamePauseOverlay(
-              gameTitle: '스카이 덩크 탭',
+              gameTitle: AppL10n.t(
+                '스카이 덩크 탭',
+                'Sky Dunk Tap',
+                'Sky Dunk Tap',
+              ),
               onResume: () {
                 widget.host.playSfx(GameSfx.tap);
                 setState(() => _isPaused = false);
@@ -357,15 +374,23 @@ class _TapHoopsScreenState extends State<TapHoopsScreen>
         if (_engine.isGameOver)
           Positioned.fill(
             child: GameResultOverlay(
-              headline: '샷클락 버저비터!',
-              scoreValue: '${_engine.score}점',
-              bestValue: '${widget.host.bestScore}점',
+              headline: AppL10n.t(
+                '샷클락 버저비터!',
+                'Shot Clock Buzzer!',
+                'Tapos na ang Oras!',
+              ),
+              scoreValue: '${_engine.score}${AppL10n.t('점', ' pts', ' pts')}',
+              bestValue:
+                  '${widget.host.bestScore}${AppL10n.t('점', ' pts', ' pts')}',
               isNewBest: _isNewBest,
               accentColor: const Color(0xFFF97316),
               stats: [
-                ('성공 슛', '${_engine.basketsMade}골'),
-                ('클린샷', '${_engine.swishCount}회'),
-                ('최대 불꽃콤보', '${_engine.maxSwishStreak}연속'),
+                (AppL10n.t('성공 슛', 'Baskets', 'Pasok'), '${_engine.basketsMade}'),
+                (AppL10n.t('클린샷', 'Swish', 'Swish'), '${_engine.swishCount}'),
+                (
+                  AppL10n.t('최대 불꽃콤보', 'Fire Streak', 'Apoy Combo'),
+                  '${_engine.maxSwishStreak}',
+                ),
               ],
               onRetry: _startNewRun,
               onExit: widget.host.exitToHub,

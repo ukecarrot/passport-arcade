@@ -1,11 +1,22 @@
 import 'dart:math' as math;
 
+import '../../hub/services/app_l10n.dart';
+
 class DestinationCity {
-  const DestinationCity(this.code, this.koreanName, this.flagLabel);
+  const DestinationCity(
+    this.code,
+    this.koreanName,
+    this.englishName,
+    this.flagLabel,
+  );
 
   final String code;
   final String koreanName;
+  final String englishName;
   final String flagLabel;
+
+  String get displayName =>
+      AppL10n.t(koreanName, englishName, englishName);
 }
 
 class BoardingPassCard {
@@ -89,12 +100,12 @@ class StampRushEngine {
   final math.Random _rng;
 
   static const List<DestinationCity> cities = [
-    DestinationCity('NRT', '도쿄', 'JP'),
-    DestinationCity('CDG', '파리', 'FR'),
-    DestinationCity('SIN', '싱가포르', 'SG'),
-    DestinationCity('FCO', '로마', 'IT'),
-    DestinationCity('JFK', '뉴욕', 'US'),
-    DestinationCity('BKK', '방콕', 'TH'),
+    DestinationCity('NRT', '도쿄', 'Tokyo', 'JP'),
+    DestinationCity('CDG', '파리', 'Paris', 'FR'),
+    DestinationCity('SIN', '싱가포르', 'Singapore', 'SG'),
+    DestinationCity('FCO', '로마', 'Rome', 'IT'),
+    DestinationCity('JFK', '뉴욕', 'New York', 'US'),
+    DestinationCity('BKK', '방콕', 'Bangkok', 'TH'),
   ];
 
   static const List<String> _names = [
@@ -211,25 +222,49 @@ class StampRushEngine {
 
   InspectionRule _buildRuleForTier(int tier) {
     if (tier == 0) {
-      return const InspectionRule(
+      return InspectionRule(
         kind: InspectionRuleKind.visaOnly,
-        headline: '유효 비자(VALID) 탑승객만 승인',
-        subtext: '만료(EXPIRED) 표시 여권은 보류하세요',
+        headline: AppL10n.t(
+          '유효 비자(VALID) 탑승객만 승인',
+          'Approve VALID Visa Only',
+          'Aprubahan: VALID Visa Lamang',
+        ),
+        subtext: AppL10n.t(
+          '만료(EXPIRED) 표시 여권은 보류하세요',
+          'HOLD any passenger with an EXPIRED visa',
+          'I-HOLD ang may EXPIRED na visa',
+        ),
       );
     }
     if (tier % 2 == 1) {
       final city = cities[_rng.nextInt(cities.length)];
       return InspectionRule(
         kind: InspectionRuleKind.destinationAndVisa,
-        headline: '${city.koreanName}(${city.code})행 + 유효 비자만 승인',
-        subtext: '다른 도시이거나 비자 만료 시 보류!',
+        headline: AppL10n.t(
+          '${city.koreanName}(${city.code})행 + 유효 비자만 승인',
+          '${city.englishName} (${city.code}) + VALID Visa Only',
+          'Pa-${city.englishName} (${city.code}) + VALID Visa',
+        ),
+        subtext: AppL10n.t(
+          '다른 도시이거나 비자 만료 시 보류!',
+          'HOLD other destinations or expired visas!',
+          'I-HOLD kung ibang lungsod o expired ang visa!',
+        ),
         requiredCityCode: city.code,
       );
     }
-    return const InspectionRule(
+    return InspectionRule(
       kind: InspectionRuleKind.baggageAndVip,
-      headline: '수하물 20kg 이하 & 유효 비자 승인',
-      subtext: '단, VIP GOLD 패스는 무게 초과여도 승인!',
+      headline: AppL10n.t(
+        '수하물 20kg 이하 & 유효 비자 승인',
+        'Baggage ≤ 20kg & VALID Visa',
+        'Bagahe ≤ 20kg at VALID Visa',
+      ),
+      subtext: AppL10n.t(
+        '단, VIP GOLD 패스는 무게 초과여도 승인!',
+        'Exception: VIP GOLD passes skip weight limit!',
+        'Maliban sa VIP GOLD: aprubado kahit lagpas!',
+      ),
       maxBaggageKg: 20,
     );
   }
@@ -315,19 +350,33 @@ class StampRushEngine {
   }
 
   String _explainPass(BoardingPassCard pass, InspectionRule rule) {
-    if (!pass.visaValid) return '비자 만료(EXPIRED)';
+    if (!pass.visaValid) {
+      return AppL10n.t('비자 만료(EXPIRED)', 'Expired Visa', 'Expired na Visa');
+    }
     if (rule.kind == InspectionRuleKind.destinationAndVisa &&
         pass.destination.code != rule.requiredCityCode) {
-      return '목적지 불일치 (${pass.destination.code})';
+      return AppL10n.t(
+        '목적지 불일치 (${pass.destination.code})',
+        'Wrong Dest (${pass.destination.code})',
+        'Maling Dest (${pass.destination.code})',
+      );
     }
     if (rule.kind == InspectionRuleKind.baggageAndVip) {
       if (pass.isVip && pass.baggageKg > rule.maxBaggageKg) {
-        return 'VIP GOLD 무게 면제!';
+        return AppL10n.t(
+          'VIP GOLD 무게 면제!',
+          'VIP GOLD Exempt!',
+          'VIP GOLD Libre!',
+        );
       }
       if (pass.baggageKg > rule.maxBaggageKg) {
-        return '수하물 초과 (${pass.baggageKg}kg)';
+        return AppL10n.t(
+          '수하물 초과 (${pass.baggageKg}kg)',
+          'Overweight (${pass.baggageKg}kg)',
+          'Sobra Timbang (${pass.baggageKg}kg)',
+        );
       }
     }
-    return '정상 탑승권';
+    return AppL10n.t('정상 탑승권', 'Valid Pass', 'Tamang Pass');
   }
 }

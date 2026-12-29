@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_l10n.dart';
 import '../services/hub_controller.dart';
 import '../theme/hub_theme.dart';
 import '../widgets/passport_stamp_badge.dart';
@@ -94,20 +95,22 @@ class PassportTab extends StatelessWidget {
               Row(
                 children: [
                   _StatBox(
-                    label: '수집 스탬프',
+                    label: AppL10n.t('수집 스탬프', 'Stamps', 'Mga Tatak'),
                     value: '$earnedStamps / $totalStamps',
                     accent: HubTheme.gold,
                   ),
                   const SizedBox(width: 10),
                   _StatBox(
-                    label: '총 플레이',
-                    value: '${controller.totalPlays}회',
+                    label: AppL10n.t('총 플레이', 'Plays', 'Laro'),
+                    value:
+                        '${controller.totalPlays}${AppL10n.t('회', '', '')}',
                     accent: HubTheme.teal,
                   ),
                   const SizedBox(width: 10),
                   _StatBox(
-                    label: '탑재 게임',
-                    value: '${controller.modules.length}종',
+                    label: AppL10n.t('탑재 게임', 'Games', 'Mga Laro'),
+                    value:
+                        '${controller.modules.length}${AppL10n.t('종', '', '')}',
                     accent: HubTheme.coral,
                   ),
                 ],
@@ -139,17 +142,21 @@ class PassportTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                module.metadata.title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: HubTheme.cream,
+              Expanded(
+                child: Text(
+                  AppL10n.gameTitle(module.metadata),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: HubTheme.cream,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
-                '최고 ${controller.storage.getBestScore(module.metadata.id)}${module.metadata.scoreUnit}',
+                '${AppL10n.t('최고', 'Best', 'Best')} ${controller.storage.getBestScore(module.metadata.id)}${AppL10n.scoreUnit(module.metadata)}',
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

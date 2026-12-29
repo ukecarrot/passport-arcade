@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../hub/services/app_l10n.dart';
 import 'picross_catalog.dart';
 
 /// State of a single cell on the player's nonogram board.
@@ -47,6 +48,14 @@ enum PicrossBgmTrack {
   final String id;
   final String label;
   final String? assetPath;
+
+  String get localizedLabel {
+    return switch (this) {
+      PicrossBgmTrack.town => AppL10n.t('마을 BGM', 'Town BGM', 'Bayan BGM'),
+      PicrossBgmTrack.route => AppL10n.t('모험 BGM', 'Route BGM', 'Biyahe BGM'),
+      PicrossBgmTrack.off => 'BGM OFF',
+    };
+  }
 
   static PicrossBgmTrack fromId(String? id) {
     for (final t in values) {

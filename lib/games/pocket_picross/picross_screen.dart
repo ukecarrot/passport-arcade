@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../hub/services/app_l10n.dart';
 import '../../hub/theme/hub_theme.dart';
 import '../../hub/widgets/game_shell.dart';
 import '../../hub_sdk/hub_sdk.dart';
@@ -13,12 +14,12 @@ class PocketPicrossScreen extends StatefulWidget {
   const PocketPicrossScreen({
     super.key,
     required this.host,
-    this.exitLabel = '허브로 돌아가기',
+    this.exitLabel,
     this.enableBgm = true,
   });
 
   final GameHostBridge host;
-  final String exitLabel;
+  final String? exitLabel;
   final bool enableBgm;
 
   @override
@@ -274,7 +275,11 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '몬스터 도감 (${PicrossCatalog.monsters.length}종)',
+                          AppL10n.t(
+                            '몬스터 도감 (${PicrossCatalog.monsters.length}종)',
+                            'Monster Dex (${PicrossCatalog.monsters.length})',
+                            'Listahan (${PicrossCatalog.monsters.length})',
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -297,7 +302,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                           ),
                         ),
                         child: Text(
-                          '포획 ${_engine.caughtMonsters.length}/${PicrossCatalog.monsters.length}',
+                          '${AppL10n.t('포획', 'Caught', 'Nahuli')} ${_engine.caughtMonsters.length}/${PicrossCatalog.monsters.length}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -458,7 +463,11 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                     _resumeOrStartBgm();
                   }
                 },
-                leadingTitle: '몬스터 피크로스',
+                leadingTitle: AppL10n.t(
+                  '몬스터 피크로스',
+                  'Monster Picross',
+                  'Monster Picross',
+                ),
                 centerWidget: _buildDexChip(mon, caught),
                 trailingWidget: Container(
                   padding: const EdgeInsets.symmetric(
@@ -473,9 +482,9 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        '도감',
-                        style: TextStyle(
+                      Text(
+                        AppL10n.t('도감', 'DEX', 'DEX'),
+                        style: const TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           color: HubTheme.mist,
@@ -523,7 +532,11 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
         if (_isPaused)
           Positioned.fill(
             child: GamePauseOverlay(
-              gameTitle: '몬스터 피크로스',
+              gameTitle: AppL10n.t(
+                '몬스터 피크로스',
+                'Monster Picross',
+                'Monster Picross',
+              ),
               exitLabel: widget.exitLabel,
               onResume: () {
                 setState(() => _isPaused = false);
@@ -573,7 +586,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '몬스터 피크로스 · ${mon.tier.shortLabel}',
+                    '${AppL10n.t('몬스터 피크로스', 'Monster Picross', 'Monster Picross')} · ${mon.tier.shortLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -705,7 +718,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                   ),
                   const SizedBox(width: 3),
                   Text(
-                    bgmOn ? _engine.bgmTrack.label : 'BGM OFF',
+                    bgmOn ? _engine.bgmTrack.localizedLabel : 'BGM OFF',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
@@ -745,7 +758,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
               child: _SmallActionButton(
                 key: const ValueKey<String>('picross_hint_btn'),
                 icon: Icons.lightbulb_rounded,
-                label: '힌트',
+                label: AppL10n.t('힌트', 'Hint', 'Tulong'),
                 color: HubTheme.gold,
                 onTap: _onHint,
               ),
@@ -756,7 +769,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
               child: _SmallActionButton(
                 key: const ValueKey<String>('picross_dex_btn'),
                 icon: Icons.catching_pokemon_rounded,
-                label: '도감',
+                label: AppL10n.t('도감', 'Dex', 'Listahan'),
                 color: HubTheme.coral,
                 onTap: _openMonsterDex,
               ),
@@ -764,11 +777,15 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
           ],
         ),
         const SizedBox(height: 6),
-        const Text(
-          '숫자 힌트를 보고 칸을 드래그해 칠하세요 · 완성하면 컬러 픽셀 몬스터가 공개됩니다!',
+        Text(
+          AppL10n.t(
+            '숫자 힌트를 보고 칸을 드래그해 칠하세요 · 완성하면 컬러 픽셀 몬스터가 공개됩니다!',
+            'Drag cells using number clues · Complete to reveal the full-color pixel monster!',
+            'I-drag ang mga kahon gamit ang pahiwatig · Tapusin para makita ang pixel monster!',
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: HubTheme.mist),
+          style: const TextStyle(fontSize: 11, color: HubTheme.mist),
         ),
       ],
     );
@@ -795,19 +812,28 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                 size: 48,
               ),
               const SizedBox(height: 10),
-              const Text(
-                '몬스터가 도망쳤어요!',
-                style: TextStyle(
+              Text(
+                AppL10n.t(
+                  '몬스터가 도망쳤어요!',
+                  'The Monster Fled!',
+                  'Nakatakas ang Monster!',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                   color: HubTheme.cream,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                '하트 5개를 모두 사용했습니다. X 표시 모드를 활용해 다시 도전해 보세요!',
+              Text(
+                AppL10n.t(
+                  '하트 5개를 모두 사용했습니다. X 표시 모드를 활용해 다시 도전해 보세요!',
+                  'All 5 hearts used. Try Cross (X) mode to mark empty cells!',
+                  'Ubos na ang 5 puso. Gamitin ang Ekis (X) mode at subukan muli!',
+                ),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: HubTheme.mist),
+                style: const TextStyle(fontSize: 13, color: HubTheme.mist),
               ),
               const SizedBox(height: 18),
               Row(
@@ -820,7 +846,9 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                         side: const BorderSide(color: HubTheme.cabinBorder),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: const Text('도감 열기'),
+                      child: Text(
+                        AppL10n.t('도감 열기', 'Open Dex', 'Listahan'),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -838,9 +866,9 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: const Text(
-                        '다시 도전',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                      child: Text(
+                        AppL10n.t('다시 도전', 'Retry', 'Subukan Ulit'),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
                   ),
@@ -892,7 +920,7 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                   ),
                 ),
                 child: Text(
-                  '${mon.dexCode} 도감 등록 완료! · ${mon.typeLabel}',
+                  '${mon.dexCode} ${AppL10n.t('도감 등록 완료!', 'Registered!', 'Nahuli Na!')} · ${mon.typeLabel}',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -936,22 +964,22 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _MiniStatChip(
-                    label: '도감',
+                    label: AppL10n.t('도감', 'Dex', 'Listahan'),
                     value:
                         '${_engine.caughtMonsters.length}/${PicrossCatalog.monsters.length}',
                     color: HubTheme.emerald,
                   ),
                   const SizedBox(width: 8),
                   _MiniStatChip(
-                    label: '실수',
-                    value: '${_engine.mistakes}회',
+                    label: AppL10n.t('실수', 'Miss', 'Mali'),
+                    value: '${_engine.mistakes}',
                     color: _engine.mistakes == 0
                         ? HubTheme.gold
                         : HubTheme.coral,
                   ),
                   const SizedBox(width: 8),
                   _MiniStatChip(
-                    label: '누적점수',
+                    label: AppL10n.t('누적점수', 'Score', 'Puntos'),
                     value: '${_engine.totalScore}',
                     color: HubTheme.teal,
                   ),
@@ -969,7 +997,9 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                         side: const BorderSide(color: HubTheme.cabinBorder),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: const Text('작품 감상'),
+                      child: Text(
+                        AppL10n.t('작품 감상', 'View Art', 'Tingnan'),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -989,7 +1019,9 @@ class _PocketPicrossScreenState extends State<PocketPicrossScreen>
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
                       child: Text(
-                        hasNext ? '다음 몬스터 →' : '도감 전체 보기',
+                        hasNext
+                            ? AppL10n.t('다음 몬스터 →', 'Next →', 'Susunod →')
+                            : AppL10n.t('도감 전체 보기', 'View Dex', 'Listahan'),
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
@@ -1042,12 +1074,16 @@ class _ModeTogglePill extends StatelessWidget {
                       color: isFillMode ? HubTheme.cabinBg : HubTheme.mist,
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      '칠하기',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: isFillMode ? HubTheme.cabinBg : HubTheme.mist,
+                    Flexible(
+                      child: Text(
+                        AppL10n.t('칠하기', 'Fill', 'Kulay'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: isFillMode ? HubTheme.cabinBg : HubTheme.mist,
+                        ),
                       ),
                     ),
                   ],
@@ -1075,12 +1111,16 @@ class _ModeTogglePill extends StatelessWidget {
                       color: !isFillMode ? Colors.white : HubTheme.mist,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      'X 표시',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: !isFillMode ? Colors.white : HubTheme.mist,
+                    Flexible(
+                      child: Text(
+                        AppL10n.t('X 표시', 'Cross', 'Ekis'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: !isFillMode ? Colors.white : HubTheme.mist,
+                        ),
                       ),
                     ),
                   ],

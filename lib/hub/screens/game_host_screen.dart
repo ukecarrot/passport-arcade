@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../hub_sdk/hub_sdk.dart';
+import '../services/app_l10n.dart';
 import '../services/hub_controller.dart';
 import '../theme/hub_theme.dart';
 
@@ -124,7 +125,7 @@ class _StampUnlockBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '여권 스탬프 획득 · ${stamp.cityCode}',
+                    '${AppL10n.t('여권 스탬프 획득', 'Passport Stamp Unlocked', 'Bagong Tatak sa Pasaporte')} · ${stamp.cityCode}',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -134,7 +135,7 @@ class _StampUnlockBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    stamp.title,
+                    AppL10n.stampTitle(stamp),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,

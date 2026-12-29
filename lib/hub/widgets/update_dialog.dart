@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_l10n.dart';
 import '../services/update_service.dart';
 import '../theme/hub_theme.dart';
 
@@ -21,7 +22,7 @@ class UpdateDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: service,
+      listenable: Listenable.merge([service, AppL10n.instance]),
       builder: (context, _) {
         final rel = service.latestRelease;
         final isDownloading = service.status == UpdateStatus.downloading;
@@ -63,9 +64,13 @@ class UpdateDialog extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            '새 업데이트 출시!',
-                            style: TextStyle(
+                          Text(
+                            AppL10n.t(
+                              '새 업데이트 출시!',
+                              'New Update Available!',
+                              'May Bagong Update!',
+                            ),
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
                               color: HubTheme.cream,
@@ -112,14 +117,23 @@ class UpdateDialog extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '다운로드 중... ${(service.downloadProgress * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: HubTheme.gold,
+                      Flexible(
+                        child: Text(
+                          AppL10n.t(
+                            '다운로드 중... ${(service.downloadProgress * 100).round()}%',
+                            'Downloading... ${(service.downloadProgress * 100).round()}%',
+                            'Nagda-download... ${(service.downloadProgress * 100).round()}%',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: HubTheme.gold,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${(service.downloadedBytes / (1024 * 1024)).toStringAsFixed(1)} / ${(service.totalBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
                         style: const TextStyle(
@@ -149,9 +163,13 @@ class UpdateDialog extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: HubTheme.teal),
                     ),
-                    child: const Text(
-                      '앱 내부에서 바로 업데이트하려면 안드로이드 설정에서 [이 출처 허용]을 1회 켜주세요. 허용 후 돌아와서 아래 [설치 실행]을 누르면 완료됩니다!',
-                      style: TextStyle(
+                    child: Text(
+                      AppL10n.t(
+                        '앱 내부에서 바로 업데이트하려면 안드로이드 설정에서 [이 출처 허용]을 1회 켜주세요. 허용 후 돌아와서 아래 [설치 실행]을 누르면 완료됩니다!',
+                        'Enable [Allow from this source] once in Android Settings to install updates directly inside the app, then return and tap [Install Now].',
+                        'I-on ang [Allow from this source] nang isang beses sa Android Settings, pagkatapos bumalik at pindutin ang [I-install Ngayon].',
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
                         height: 1.4,
                         color: HubTheme.cream,
@@ -185,9 +203,13 @@ class UpdateDialog extends StatelessWidget {
                         ),
                       ),
                       icon: const Icon(Icons.settings_rounded, size: 19),
-                      label: const Text(
-                        '권한 설정 열기 (이 출처 허용)',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                      label: Text(
+                        AppL10n.t(
+                          '권한 설정 열기 (이 출처 허용)',
+                          'Open Permission Settings',
+                          'Buksan ang Settings ng Pahintulot',
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
                   ),
@@ -205,9 +227,13 @@ class UpdateDialog extends StatelessWidget {
                         ),
                       ),
                       icon: const Icon(Icons.install_mobile_rounded, size: 19),
-                      label: const Text(
-                        '허용 완료 · 설치 실행하기',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                      label: Text(
+                        AppL10n.t(
+                          '허용 완료 · 설치 실행하기',
+                          'Allowed · Install Now',
+                          'Pinayagan · I-install Ngayon',
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
                   ),
@@ -224,7 +250,13 @@ class UpdateDialog extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: const Text('다운로드 취소'),
+                      child: Text(
+                        AppL10n.t(
+                          '다운로드 취소',
+                          'Cancel Download',
+                          'Kanselahin ang Download',
+                        ),
+                      ),
                     ),
                   ),
                 ] else ...[
@@ -244,8 +276,16 @@ class UpdateDialog extends StatelessWidget {
                       icon: const Icon(Icons.download_for_offline_rounded),
                       label: Text(
                         service.downloadedApkPath != null
-                            ? '바로 설치하기'
-                            : '지금 다운로드 및 업데이트',
+                            ? AppL10n.t(
+                                '바로 설치하기',
+                                'Install Now',
+                                'I-install Ngayon',
+                              )
+                            : AppL10n.t(
+                                '지금 다운로드 및 업데이트',
+                                'Download & Update Now',
+                                'I-download at I-update',
+                              ),
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 15,
@@ -258,9 +298,9 @@ class UpdateDialog extends StatelessWidget {
                     width: double.infinity,
                     child: TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text(
-                        '나중에 할게요',
-                        style: TextStyle(color: HubTheme.mist),
+                      child: Text(
+                        AppL10n.t('나중에 할게요', 'Maybe Later', 'Mamaya Na'),
+                        style: const TextStyle(color: HubTheme.mist),
                       ),
                     ),
                   ),

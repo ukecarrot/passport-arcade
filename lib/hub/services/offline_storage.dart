@@ -14,6 +14,7 @@ class OfflineStorage {
   static const _kSoundEnabled = 'hub_sound_enabled';
   static const _kHapticsEnabled = 'hub_haptics_enabled';
   static const _kUnlockedStamps = 'hub_unlocked_stamps';
+  static const _kLanguageCode = 'hub_language_code';
 
   static Future<OfflineStorage> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -27,6 +28,10 @@ class OfflineStorage {
   bool get hapticsEnabled => _prefs.getBool(_kHapticsEnabled) ?? true;
   Future<void> setHapticsEnabled(bool value) =>
       _prefs.setBool(_kHapticsEnabled, value);
+
+  String get languageCode => _prefs.getString(_kLanguageCode) ?? 'ko';
+  Future<void> setLanguageCode(String code) =>
+      _prefs.setString(_kLanguageCode, code);
 
   int getBestScore(String gameId) => _prefs.getInt('best_$gameId') ?? 0;
 

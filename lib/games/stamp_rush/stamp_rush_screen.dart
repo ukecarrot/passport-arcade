@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../hub/services/app_l10n.dart';
 import '../../hub/theme/hub_theme.dart';
 import '../../hub/widgets/game_shell.dart';
 import '../../hub_sdk/hub_sdk.dart';
@@ -123,17 +124,29 @@ class _StampRushScreenState extends State<StampRushScreen>
       _stampFlashColor = approved ? HubTheme.emerald : HubTheme.coral;
       _feedbackPositive = true;
       _feedbackToast = outcome.ruleChanged
-          ? '🚨 심사 규정 변경! 아래 새 조건을 확인하세요!'
+          ? AppL10n.t(
+              '🚨 심사 규정 변경! 아래 새 조건을 확인하세요!',
+              '🚨 Rule Changed! Check the new rule below!',
+              '🚨 Nagbago ang Patakaran! Tingnan sa ibaba!',
+            )
           : (outcome.timeBonusAdded > 0
-              ? '+${outcome.pointsDelta}점  ·  피버 보너스 +${outcome.timeBonusAdded.toInt()}초!'
-              : '+${outcome.pointsDelta}점 (${outcome.reasonHint})');
+              ? AppL10n.t(
+                  '+${outcome.pointsDelta}점  ·  피버 보너스 +${outcome.timeBonusAdded.toInt()}초!',
+                  '+${outcome.pointsDelta} pts  ·  Fever +${outcome.timeBonusAdded.toInt()}s!',
+                  '+${outcome.pointsDelta} pts  ·  Fever +${outcome.timeBonusAdded.toInt()}s!',
+                )
+              : '+${outcome.pointsDelta} (${outcome.reasonHint})');
     } else {
       widget.host.playSfx(GameSfx.error);
       widget.host.triggerHaptic(GameHaptic.heavy);
       _stampFlashLabel = 'MISS -3s';
       _stampFlashColor = HubTheme.danger;
       _feedbackPositive = false;
-      _feedbackToast = '오심! (${outcome.reasonHint})  -3초';
+      _feedbackToast = AppL10n.t(
+        '오심! (${outcome.reasonHint})  -3초',
+        'Miss! (${outcome.reasonHint})  -3s',
+        'Mali! (${outcome.reasonHint})  -3s',
+      );
     }
 
     if (outcome.ruleChanged) {
@@ -182,6 +195,7 @@ class _StampRushScreenState extends State<StampRushScreen>
     final rule = _engine.currentRule;
     final timeRatio =
         (_engine.timeLeft / StampRushEngine.initialTimeSeconds).clamp(0.0, 1.0);
+    final scoreUnit = AppL10n.t('점', ' pts', ' pts');
 
     return Stack(
       children: [
@@ -206,7 +220,7 @@ class _StampRushScreenState extends State<StampRushScreen>
                     setState(() => _isPaused = !_isPaused);
                   }
                 },
-                leadingTitle: '스탬프 러시',
+                leadingTitle: AppL10n.t('스탬프 러시', 'Stamp Rush', 'Stamp Rush'),
                 centerWidget: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -327,28 +341,38 @@ class _StampRushScreenState extends State<StampRushScreen>
               // Feedback toast slot
               SizedBox(
                 height: 26,
-                child: Center(
-                  child: _feedbackToast != null
-                      ? Text(
-                          _feedbackToast!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: _ruleAlertActive
-                                ? HubTheme.gold
-                                : (_feedbackPositive
-                                    ? HubTheme.emerald
-                                    : HubTheme.danger),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Center(
+                    child: _feedbackToast != null
+                        ? Text(
+                            _feedbackToast!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _ruleAlertActive
+                                  ? HubTheme.gold
+                                  : (_feedbackPositive
+                                      ? HubTheme.emerald
+                                      : HubTheme.danger),
+                            ),
+                          )
+                        : Text(
+                            AppL10n.t(
+                              '보딩패스를 좌/우로 스와이프하거나 아래 도장을 누르세요',
+                              'Swipe pass left/right or tap HOLD / PASS below',
+                              'I-swipe pakaliwa/pakanan o pindutin ang HOLD / PASS',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: HubTheme.mist,
+                            ),
                           ),
-                        )
-                      : const Text(
-                          '보딩패스를 좌/우로 스와이프하거나 아래 도장을 누르세요',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: HubTheme.mist),
-                        ),
+                  ),
                 ),
               ),
               // Swipeable Boarding Pass Inspection Desk (NOW ON TOP for instant eye scan!)
@@ -508,8 +532,16 @@ class _StampRushScreenState extends State<StampRushScreen>
                                 const SizedBox(width: 5),
                                 Text(
                                   _ruleAlertActive
-                                      ? 'NEW! 심사 규정 변경됨'
-                                      : '현재 입국심사 조건',
+                                      ? AppL10n.t(
+                                          'NEW! 심사 규정 변경됨',
+                                          'NEW! RULE CHANGED',
+                                          'BAGO! NAGBAGO ANG RULE',
+                                        )
+                                      : AppL10n.t(
+                                          '현재 입국심사 조건',
+                                          'ACTIVE CUSTOMS RULE',
+                                          'KASALUKUYANG PATAKARAN',
+                                        ),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,
@@ -571,9 +603,9 @@ class _StampRushScreenState extends State<StampRushScreen>
                           ),
                         ),
                         icon: const Icon(Icons.block_rounded, size: 22),
-                        label: const Text(
-                          '보류 (HOLD)',
-                          style: TextStyle(
+                        label: Text(
+                          AppL10n.t('보류 (HOLD)', 'HOLD', 'I-HOLD'),
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
                           ),
@@ -594,9 +626,9 @@ class _StampRushScreenState extends State<StampRushScreen>
                           ),
                         ),
                         icon: const Icon(Icons.verified_rounded, size: 22),
-                        label: const Text(
-                          '승인 (PASS)',
-                          style: TextStyle(
+                        label: Text(
+                          AppL10n.t('승인 (PASS)', 'PASS', 'APRUBADO'),
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
                           ),
@@ -634,19 +666,28 @@ class _StampRushScreenState extends State<StampRushScreen>
                         size: 44,
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        '입국심사 스탬프 러시',
-                        style: TextStyle(
+                      Text(
+                        AppL10n.t(
+                          '입국심사 스탬프 러시',
+                          'Stamp Rush Customs',
+                          'Stamp Rush Customs',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.w900,
                           color: HubTheme.cream,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        '60초 동안 탑승권 아래 심사 조건에 맞춰 승인/보류를 판별하세요!\n조건이 바뀌면 강조 알림이 반짝입니다.',
+                      Text(
+                        AppL10n.t(
+                          '60초 동안 탑승권 아래 심사 조건에 맞춰 승인/보류를 판별하세요!\n조건이 바뀌면 강조 알림이 반짝입니다.',
+                          'Check each boarding pass against the rule card below for 60s!\nWatch for glowing alerts when rules change.',
+                          'Suriin ang boarding pass ayon sa patakaran sa ibaba sa loob ng 60s!\nAbangan ang ilaw kapag nagbago ang patakaran.',
+                        ),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13,
                           height: 1.45,
                           color: HubTheme.mist,
@@ -667,9 +708,13 @@ class _StampRushScreenState extends State<StampRushScreen>
                             ),
                           ),
                           icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text(
-                            '심사 시작하기',
-                            style: TextStyle(
+                          label: Text(
+                            AppL10n.t(
+                              '심사 시작하기',
+                              'Start Inspection',
+                              'Simulan ang Pagsusuri',
+                            ),
+                            style: const TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 15,
                             ),
@@ -686,7 +731,11 @@ class _StampRushScreenState extends State<StampRushScreen>
         if (_isPaused && !_engine.isGameOver)
           Positioned.fill(
             child: GamePauseOverlay(
-              gameTitle: '입국심사 스탬프 러시',
+              gameTitle: AppL10n.t(
+                '입국심사 스탬프 러시',
+                'Stamp Rush Customs',
+                'Stamp Rush Customs',
+              ),
               onResume: () {
                 widget.host.playSfx(GameSfx.tap);
                 setState(() => _isPaused = false);
@@ -699,16 +748,26 @@ class _StampRushScreenState extends State<StampRushScreen>
         if (_engine.isGameOver)
           Positioned.fill(
             child: GameResultOverlay(
-              headline: '심사 교대 완료!',
-              scoreValue: '${_engine.score}점',
-              bestValue: '${widget.host.bestScore}점',
+              headline: AppL10n.t(
+                '심사 교대 완료!',
+                'Shift Complete!',
+                'Tapos na ang Shift!',
+              ),
+              scoreValue: '${_engine.score}$scoreUnit',
+              bestValue: '${widget.host.bestScore}$scoreUnit',
               isNewBest: _isNewBest,
               accentColor: HubTheme.teal,
               stats: [
-                ('정확 심사', '${_engine.correctCount}명'),
-                ('최대 연속', '${_engine.maxStreak}연속'),
                 (
-                  '정확도',
+                  AppL10n.t('정확 심사', 'Correct', 'Tama'),
+                  '${_engine.correctCount}',
+                ),
+                (
+                  AppL10n.t('최대 연속', 'Max Streak', 'Sunod-sunod'),
+                  '${_engine.maxStreak}',
+                ),
+                (
+                  AppL10n.t('정확도', 'Accuracy', 'Katumpakan'),
                   _engine.processedCount == 0
                       ? '0%'
                       : '${((_engine.correctCount / _engine.processedCount) * 100).round()}%'
@@ -808,10 +867,10 @@ class _BoardingPassDeskCard extends StatelessWidget {
                 // Route ICN -> DEST
                 Row(
                   children: [
-                    const Column(
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'FROM',
                           style: TextStyle(
                             fontSize: 10,
@@ -819,7 +878,7 @@ class _BoardingPassDeskCard extends StatelessWidget {
                             color: Color(0xFF6B7280),
                           ),
                         ),
-                        Text(
+                        const Text(
                           'ICN',
                           style: TextStyle(
                             fontSize: 28,
@@ -829,8 +888,8 @@ class _BoardingPassDeskCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '서울/인천',
-                          style: TextStyle(
+                          AppL10n.t('서울/인천', 'Seoul/ICN', 'Seoul/ICN'),
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF4B5563),
@@ -877,7 +936,7 @@ class _BoardingPassDeskCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${pass.destination.koreanName} (${pass.destination.flagLabel})',
+                          '${pass.destination.displayName} (${pass.destination.flagLabel})',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -994,8 +1053,16 @@ class _BoardingPassDeskCard extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             pass.visaValid
-                                ? 'VISA: VALID (유효)'
-                                : 'VISA: EXPIRED (만료)',
+                                ? AppL10n.t(
+                                    'VISA: VALID (유효)',
+                                    'VISA: VALID',
+                                    'VISA: VALID (BALIDO)',
+                                  )
+                                : AppL10n.t(
+                                    'VISA: EXPIRED (만료)',
+                                    'VISA: EXPIRED',
+                                    'VISA: EXPIRED (PASO)',
+                                  ),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w900,

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../hub_sdk/hub_sdk.dart';
+import 'app_l10n.dart';
 import 'offline_storage.dart';
 import 'sound_manager.dart';
 import 'update_service.dart';
@@ -15,7 +16,9 @@ class HubController extends ChangeNotifier {
     UpdateService? updateService,
     this.autoCheckUpdates = true,
   })  : soundManager = soundManager ?? SoundManager(enabled: storage.soundEnabled),
-        updateService = updateService ?? UpdateService();
+        updateService = updateService ?? UpdateService() {
+    AppL10n.instance.setLanguage(AppLanguage.fromCode(storage.languageCode));
+  }
 
   final OfflineStorage storage;
   final List<MiniGameModule> modules;
@@ -30,6 +33,7 @@ class HubController extends ChangeNotifier {
   bool get onlyOneHand => _onlyOneHand;
   bool get soundEnabled => storage.soundEnabled;
   bool get hapticsEnabled => storage.hapticsEnabled;
+  AppLanguage get language => AppL10n.instance.language;
 
   List<MiniGameModule> get filteredModules {
     return modules.where((m) {
@@ -55,14 +59,7 @@ class HubController extends ChangeNotifier {
   int get totalPlays =>
       storage.getTotalPlayCount(modules.map((m) => m.metadata.id));
 
-  String get travelerRankTitle {
-    final count = unlockedStampCount;
-    if (count >= 8) return '월드 노마드 캡틴';
-    if (count >= 5) return '퍼스트 클래스 여행자';
-    if (count >= 2) return '단골 비즈니스 승객';
-    if (count >= 1) return '첫 여권 개시 여행자';
-    return '신규 탑승객';
-  }
+  String get travelerRankTitle => AppL10n.travelerRank(unlockedStampCount);
 
   void setGenreFilter(GameGenre? genre) {
     _selectedGenre = genre;
@@ -73,6 +70,14 @@ class HubController extends ChangeNotifier {
 
   void toggleOneHandFilter() {
     _onlyOneHand = !_onlyOneHand;
+    triggerHaptic(GameHaptic.selection);
+    playSfx(GameSfx.tap);
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(AppLanguage lang) async {
+    await storage.setLanguageCode(lang.code);
+    AppL10n.instance.setLanguage(lang);
     triggerHaptic(GameHaptic.selection);
     playSfx(GameSfx.tap);
     notifyListeners();

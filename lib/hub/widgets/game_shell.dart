@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_l10n.dart';
 import '../theme/hub_theme.dart';
 
 /// Compact standardized HUD bar used across mini-games.
@@ -62,17 +63,20 @@ class GamePauseOverlay extends StatelessWidget {
     required this.onResume,
     required this.onRestart,
     required this.onExit,
-    this.exitLabel = '허브로 돌아가기',
+    this.exitLabel,
   });
 
   final String gameTitle;
   final VoidCallback onResume;
   final VoidCallback onRestart;
   final VoidCallback onExit;
-  final String exitLabel;
+  final String? exitLabel;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedExit = exitLabel ??
+        AppL10n.t('허브로 돌아가기', 'Back to Hub', 'Balik sa Hub');
+
     return ColoredBox(
       color: HubTheme.cabinBg.withValues(alpha: 0.84),
       child: Center(
@@ -95,6 +99,7 @@ class GamePauseOverlay extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 gameTitle,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,
                   color: HubTheme.mist,
@@ -102,9 +107,9 @@ class GamePauseOverlay extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                '일시정지',
-                style: TextStyle(
+              Text(
+                AppL10n.t('일시정지', 'Paused', 'Naka-pause'),
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: HubTheme.cream,
@@ -124,9 +129,9 @@ class GamePauseOverlay extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text(
-                    '계속 플레이',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  label: Text(
+                    AppL10n.t('계속 플레이', 'Resume', 'Ituloy'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -144,7 +149,9 @@ class GamePauseOverlay extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.refresh_rounded, size: 19),
-                  label: const Text('처음부터 다시'),
+                  label: Text(
+                    AppL10n.t('처음부터 다시', 'Restart', 'Ulitin'),
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -157,7 +164,7 @@ class GamePauseOverlay extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.home_rounded, size: 19),
-                  label: Text(exitLabel),
+                  label: Text(resolvedExit),
                 ),
               ),
             ],
@@ -242,6 +249,7 @@ class GameResultOverlay extends StatelessWidget {
                 ),
               Text(
                 headline,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -260,7 +268,7 @@ class GameResultOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '최고 기록: $bestValue',
+                '${AppL10n.t('최고 기록', 'Best', 'Pinakamataas')}: $bestValue',
                 style: const TextStyle(
                   fontSize: 13,
                   color: HubTheme.mist,
@@ -321,9 +329,12 @@ class GameResultOverlay extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.replay_rounded),
-                  label: const Text(
-                    '한 판 더 플레이',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  label: Text(
+                    AppL10n.t('한 판 더 플레이', 'Play Again', 'Maglaro Ulit'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
               ),
@@ -337,7 +348,9 @@ class GameResultOverlay extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: const Icon(Icons.grid_view_rounded, size: 18),
-                  label: const Text('미니게임 허브로'),
+                  label: Text(
+                    AppL10n.t('미니게임 허브로', 'Back to Hub', 'Balik sa Hub'),
+                  ),
                 ),
               ),
             ],

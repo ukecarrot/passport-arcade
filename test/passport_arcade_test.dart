@@ -18,6 +18,7 @@ import 'package:passport_arcade/games/stamp_rush/stamp_rush_engine.dart';
 import 'package:passport_arcade/games/tap_hoops/tap_hoops_engine.dart';
 import 'package:passport_arcade/games/top_racer/top_racer_engine.dart';
 import 'package:passport_arcade/games/yacht_dice/yacht_dice_engine.dart';
+import 'package:passport_arcade/hub/services/app_l10n.dart';
 import 'package:passport_arcade/hub/services/hub_controller.dart';
 import 'package:passport_arcade/hub/services/offline_storage.dart';
 import 'package:passport_arcade/hub/services/sound_manager.dart';
@@ -1018,6 +1019,122 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
 
       controller.dispose();
+    });
+  });
+
+  group('v1.6.0 3-Language Localization (Korean / English / Tagalog)', () {
+    tearDown(() {
+      AppL10n.instance.setLanguage(AppLanguage.ko);
+    });
+
+    test('covers all 11 games and 33 stamps across KO, EN, and Tagalog', () {
+      for (final lang in AppLanguage.values) {
+        AppL10n.instance.setLanguage(lang);
+        for (final module in GameRegistry.modules) {
+          final meta = module.metadata;
+          expect(AppL10n.gameTitle(meta).trim(), isNotEmpty);
+          expect(AppL10n.gameTagline(meta).trim(), isNotEmpty);
+          expect(AppL10n.gameHowToPlay(meta), isNotEmpty);
+          for (final stamp in meta.stamps) {
+            expect(AppL10n.stampTitle(stamp).trim(), isNotEmpty);
+            expect(AppL10n.stampDesc(stamp).trim(), isNotEmpty);
+          }
+        }
+      }
+    });
+
+    testWidgets(
+        'switches Passport Arcade Hub between KO, EN, and Tagalog & persists selection',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await OfflineStorage.init();
+      final controller = HubController(
+        storage: storage,
+        modules: GameRegistry.modules,
+        soundManager: SoundManager(enabled: false),
+        autoCheckUpdates: false,
+      );
+
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(PassportArcadeApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      // Default Korean
+      expect(find.text('게임 라이브러리'), findsOneWidget);
+      expect(find.text('내 여권'), findsOneWidget);
+
+      // Switch to English via Settings sheet
+      await tester.tap(find.byKey(const ValueKey('hub_settings_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('lang_btn_en')));
+      await tester.pumpAndSettle();
+      expect(storage.languageCode, 'en');
+      expect(find.text('Cabin Settings & Updates'), findsOneWidget);
+
+      // Dismiss sheet & verify Hub UI in English
+      Navigator.of(tester.element(find.byKey(const ValueKey('lang_btn_en'))))
+          .pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Game Library'), findsOneWidget);
+      expect(find.text('My Passport'), findsOneWidget);
+      expect(find.text('Action'), findsAtLeastNWidgets(1));
+
+      // Switch to Tagalog via quick top-bar language pill
+      await tester.tap(find.byKey(const ValueKey('hub_lang_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sheet_lang_tl')));
+      await tester.pumpAndSettle();
+      expect(storage.languageCode, 'tl');
+      expect(find.text('Mga Laro'), findsOneWidget);
+      expect(find.text('Pasaporte'), findsOneWidget);
+      expect(find.text('Aksyon'), findsAtLeastNWidgets(1));
+
+      // Open Passport Tab in Tagalog (no overflow)
+      await tester.tap(find.text('Pasaporte'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mga Tatak'), findsOneWidget);
+
+      controller.dispose();
+    });
+
+    testWidgets(
+        'switches Monster Picross standalone app between KO, EN, and Tagalog',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await OfflineStorage.init();
+
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        MonsterPicrossStandaloneApp(
+          storage: storage,
+          soundManager: SoundManager(enabled: false),
+          enableBgm: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('모험 시작하기'), findsOneWidget);
+
+      // Switch to English
+      await tester.tap(find.byKey(const ValueKey('standalone_lang_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('standalone_lang_en')));
+      await tester.pumpAndSettle();
+      expect(storage.languageCode, 'en');
+      expect(find.text('Start Adventure'), findsOneWidget);
+
+      // Switch to Tagalog
+      await tester.tap(find.byKey(const ValueKey('standalone_lang_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('standalone_lang_tl')));
+      await tester.pumpAndSettle();
+      expect(storage.languageCode, 'tl');
+      expect(find.text('Simulan ang Laro'), findsOneWidget);
     });
   });
 }

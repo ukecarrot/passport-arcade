@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../hub_sdk/hub_sdk.dart';
+import '../services/app_l10n.dart';
 import '../services/hub_controller.dart';
 import '../services/update_service.dart';
 import '../theme/hub_theme.dart';
@@ -61,9 +62,159 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
     );
   }
 
+  void _showLanguageSheet() {
+    widget.controller.playSfx(GameSfx.tap);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: HubTheme.cabinCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) {
+        return ListenableBuilder(
+          listenable: widget.controller,
+          builder: (ctx, _) {
+            final current = widget.controller.language;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: HubTheme.cabinBorder,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.language_rounded,
+                          color: HubTheme.gold,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            AppL10n.t(
+                              '언어 선택',
+                              'Select Language',
+                              'Pumili ng Wika',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: HubTheme.cream,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppL10n.t(
+                        '오프라인에서도 즉시 반영됩니다',
+                        'Switches instantly & works 100% offline',
+                        'Agad na magbabago kahit walang internet',
+                      ),
+                      style: const TextStyle(fontSize: 12, color: HubTheme.mist),
+                    ),
+                    const SizedBox(height: 14),
+                    for (final lang in AppLanguage.values)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          key: ValueKey('sheet_lang_${lang.code}'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            widget.controller.setLanguage(lang);
+                            Navigator.of(ctx).pop();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 13,
+                            ),
+                            decoration: BoxDecoration(
+                              color: current == lang
+                                  ? HubTheme.gold.withValues(alpha: 0.16)
+                                  : HubTheme.cabinSurface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: current == lang
+                                    ? HubTheme.gold
+                                    : HubTheme.cabinBorder,
+                                width: current == lang ? 1.5 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: current == lang
+                                        ? HubTheme.gold
+                                        : HubTheme.cabinBg,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    lang.shortLabel,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      color: current == lang
+                                          ? HubTheme.cabinBg
+                                          : HubTheme.mist,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    lang.nativeName,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: current == lang
+                                          ? HubTheme.gold
+                                          : HubTheme.cream,
+                                    ),
+                                  ),
+                                ),
+                                if (current == lang)
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: HubTheme.gold,
+                                    size: 20,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showHowToPlaySheet(MiniGameModule module) {
     widget.controller.playSfx(GameSfx.tap);
     final meta = module.metadata;
+    final steps = AppL10n.gameHowToPlay(meta);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: HubTheme.cabinCard,
@@ -93,23 +244,27 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                   children: [
                     Icon(meta.genre.icon, color: meta.accentColor, size: 22),
                     const SizedBox(width: 8),
-                    Text(
-                      '${meta.title} · 플레이 가이드',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: HubTheme.cream,
+                    Expanded(
+                      child: Text(
+                        '${AppL10n.gameTitle(meta)} · ${AppL10n.t('플레이 가이드', 'How to Play', 'Paano Maglaro')}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: HubTheme.cream,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${meta.gateCode}  •  ${meta.durationLabel}  •  v${meta.version}',
+                  '${meta.gateCode}  •  ${AppL10n.durationLabel(meta)}  •  v${meta.version}',
                   style: const TextStyle(fontSize: 12, color: HubTheme.mist),
                 ),
                 const SizedBox(height: 16),
-                for (var i = 0; i < meta.howToPlay.length; i++)
+                for (var i = 0; i < steps.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Row(
@@ -135,7 +290,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            meta.howToPlay[i],
+                            steps[i],
                             style: const TextStyle(
                               fontSize: 14,
                               height: 1.4,
@@ -163,9 +318,9 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ),
                     ),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text(
-                      '바로 탑승하기',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    label: Text(
+                      AppL10n.t('바로 탑승하기', 'Board Now', 'Laro Ngayon'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -193,9 +348,10 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
           builder: (ctx, _) {
             final isChecking = updater.status == UpdateStatus.checking;
             final hasUpdate = updater.hasUpdateAvailable;
+            final currentLang = widget.controller.language;
 
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -212,15 +368,111 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      '기내 설정 & 앱 업데이트',
-                      style: TextStyle(
+                    Text(
+                      AppL10n.t(
+                        '기내 설정 & 앱 업데이트',
+                        'Cabin Settings & Updates',
+                        'Mga Setting at Update',
+                      ),
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: HubTheme.cream,
                       ),
                     ),
                     const SizedBox(height: 14),
+                    // Language Selector Card (Korean / English / Tagalog)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: HubTheme.cabinSurface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: HubTheme.cabinBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.language_rounded,
+                                color: HubTheme.gold,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  AppL10n.t(
+                                    '언어 (Language / Wika)',
+                                    'Language (언어 / Wika)',
+                                    'Wika (Language / 언어)',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: HubTheme.cream,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              for (var i = 0; i < AppLanguage.values.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    key: ValueKey(
+                                      'lang_btn_${AppLanguage.values[i].code}',
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => widget.controller
+                                        .setLanguage(AppLanguage.values[i]),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                        horizontal: 6,
+                                      ),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            currentLang == AppLanguage.values[i]
+                                                ? HubTheme.gold
+                                                : HubTheme.cabinBg,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: currentLang ==
+                                                  AppLanguage.values[i]
+                                              ? HubTheme.gold
+                                              : HubTheme.cabinBorder,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        AppLanguage.values[i].nativeName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w900,
+                                          color: currentLang ==
+                                                  AppLanguage.values[i]
+                                              ? HubTheme.cabinBg
+                                              : HubTheme.cream,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     // In-App Update Card
                     Container(
                       padding: const EdgeInsets.all(14),
@@ -262,7 +514,11 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                                     Text(
                                       updater.statusMessage.isNotEmpty
                                           ? updater.statusMessage
-                                          : '네트워크 연결 시 새 게임 업데이트를 자동 감지합니다',
+                                          : AppL10n.t(
+                                              '네트워크 연결 시 새 게임 업데이트를 자동 감지합니다',
+                                              'Auto-checks for new games when online',
+                                              'Awtomatikong nagsusuri ng update kapag online',
+                                            ),
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: hasUpdate
@@ -326,10 +582,22 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                                     ),
                               label: Text(
                                 isChecking
-                                    ? '업데이트 확인 중...'
+                                    ? AppL10n.t(
+                                        '업데이트 확인 중...',
+                                        'Checking updates...',
+                                        'Sinusuri ang update...',
+                                      )
                                     : (hasUpdate
-                                        ? '${updater.latestRelease!.tagName} 지금 업데이트'
-                                        : '업데이트 확인'),
+                                        ? AppL10n.t(
+                                            '${updater.latestRelease!.tagName} 지금 업데이트',
+                                            'Update to ${updater.latestRelease!.tagName}',
+                                            'I-update sa ${updater.latestRelease!.tagName}',
+                                          )
+                                        : AppL10n.t(
+                                            '업데이트 확인',
+                                            'Check for Updates',
+                                            'Suriin ang Update',
+                                          )),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 13,
@@ -343,10 +611,23 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                     const SizedBox(height: 10),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('오프라인 효과음 (SFX)'),
-                      subtitle: const Text(
-                        '내장 사운드 재생',
-                        style: TextStyle(color: HubTheme.mist, fontSize: 12),
+                      title: Text(
+                        AppL10n.t(
+                          '오프라인 효과음 (SFX)',
+                          'Offline Sound FX',
+                          'Tunog (Offline SFX)',
+                        ),
+                      ),
+                      subtitle: Text(
+                        AppL10n.t(
+                          '내장 사운드 재생',
+                          'Built-in arcade audio',
+                          'Built-in na mga tunog',
+                        ),
+                        style: const TextStyle(
+                          color: HubTheme.mist,
+                          fontSize: 12,
+                        ),
                       ),
                       activeThumbColor: HubTheme.gold,
                       value: widget.controller.soundEnabled,
@@ -354,10 +635,23 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('진동 햅틱 피드백'),
-                      subtitle: const Text(
-                        '터치 및 스탬프 타격감',
-                        style: TextStyle(color: HubTheme.mist, fontSize: 12),
+                      title: Text(
+                        AppL10n.t(
+                          '진동 햅틱 피드백',
+                          'Haptic Vibration',
+                          'Haptic na Panginginig',
+                        ),
+                      ),
+                      subtitle: Text(
+                        AppL10n.t(
+                          '터치 및 스탬프 타격감',
+                          'Tactile tap & stamp feedback',
+                          'Feedback sa pagpindot at tatak',
+                        ),
+                        style: const TextStyle(
+                          color: HubTheme.mist,
+                          fontSize: 12,
+                        ),
                       ),
                       activeThumbColor: HubTheme.gold,
                       value: widget.controller.hapticsEnabled,
@@ -367,12 +661,20 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '탑재 라이브러리: ${widget.controller.modules.length}종',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: HubTheme.mist,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            AppL10n.t(
+                              '탑재 라이브러리: ${widget.controller.modules.length}종',
+                              'Loaded Games: ${widget.controller.modules.length}',
+                              'Mga Laro: ${widget.controller.modules.length}',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: HubTheme.mist,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         TextButton.icon(
@@ -387,7 +689,13 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                             Icons.delete_outline_rounded,
                             size: 18,
                           ),
-                          label: const Text('모든 기록 초기화'),
+                          label: Text(
+                            AppL10n.t(
+                              '모든 기록 초기화',
+                              'Reset Progress',
+                              'I-reset Lahat',
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -413,7 +721,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
           children: [
             // Top Brand Bar
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 14, 6),
+              padding: const EdgeInsets.fromLTRB(18, 12, 12, 6),
               child: Row(
                 children: [
                   ClipRRect(
@@ -434,17 +742,19 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
                           'PASSPORT ARCADE',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 1.1,
+                            letterSpacing: 0.9,
                             color: HubTheme.cream,
                           ),
                         ),
@@ -459,12 +769,20 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Text(
-                              '비행기 모드 OK · 100% 오프라인',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: HubTheme.mist,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                AppL10n.t(
+                                  '비행기 모드 OK · 100% 오프라인',
+                                  'Airplane Mode OK · 100% Offline',
+                                  'Airplane Mode OK · 100% Offline',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: HubTheme.mist,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -472,9 +790,51 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  // Quick Language Pill (KR / EN / TL)
+                  InkWell(
+                    key: const ValueKey('hub_lang_btn'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: _showLanguageSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HubTheme.cabinSurface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: HubTheme.gold.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.language_rounded,
+                            size: 14,
+                            color: HubTheme.gold,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            c.language.shortLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: HubTheme.cream,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     onPressed: () => c.toggleSound(),
-                    tooltip: c.soundEnabled ? '음소거' : '소리 켜기',
+                    tooltip: c.soundEnabled
+                        ? AppL10n.t('음소거', 'Mute', 'I-mute')
+                        : AppL10n.t('소리 켜기', 'Unmute', 'May Tunog'),
                     icon: Icon(
                       c.soundEnabled
                           ? Icons.volume_up_rounded
@@ -484,8 +844,13 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                   ),
                   IconButton(
                     key: const ValueKey('hub_settings_btn'),
+                    visualDensity: VisualDensity.compact,
                     onPressed: _showSettingsSheet,
-                    tooltip: '설정 및 업데이트',
+                    tooltip: AppL10n.t(
+                      '설정 및 업데이트',
+                      'Settings & Updates',
+                      'Settings at Update',
+                    ),
                     icon: Badge(
                       isLabelVisible: hasUpdate,
                       backgroundColor: HubTheme.coral,
@@ -518,13 +883,13 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
           setState(() => _tabIndex = idx);
         },
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.airplanemode_active_rounded),
-            selectedIcon: Icon(
+          NavigationDestination(
+            icon: const Icon(Icons.airplanemode_active_rounded),
+            selectedIcon: const Icon(
               Icons.airplanemode_active_rounded,
               color: HubTheme.gold,
             ),
-            label: '게임 라이브러리',
+            label: AppL10n.t('게임 라이브러리', 'Game Library', 'Mga Laro'),
           ),
           NavigationDestination(
             icon: Badge(
@@ -538,7 +903,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
               Icons.menu_book_rounded,
               color: HubTheme.gold,
             ),
-            label: '내 여권',
+            label: AppL10n.t('내 여권', 'My Passport', 'Pasaporte'),
           ),
         ],
       ),
@@ -592,16 +957,24 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '새 버전 ${updater.latestRelease!.tagName} 출시!',
+                            AppL10n.t(
+                              '새 버전 ${updater.latestRelease!.tagName} 출시!',
+                              'New Version ${updater.latestRelease!.tagName} Ready!',
+                              'May Bagong ${updater.latestRelease!.tagName}!',
+                            ),
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
                               color: HubTheme.gold,
                             ),
                           ),
-                          const Text(
-                            '깃허브 이동 없이 앱 안에서 바로 업데이트하세요',
-                            style: TextStyle(
+                          Text(
+                            AppL10n.t(
+                              '깃허브 이동 없이 앱 안에서 바로 업데이트하세요',
+                              'Update right inside the app in one tap',
+                              'I-update agad sa loob mismo ng app',
+                            ),
+                            style: const TextStyle(
                               fontSize: 11,
                               color: HubTheme.cream,
                             ),
@@ -619,9 +992,9 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                         color: HubTheme.gold,
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Text(
-                        '업데이트',
-                        style: TextStyle(
+                      child: Text(
+                        AppL10n.t('업데이트', 'Update', 'I-update'),
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w900,
                           color: HubTheme.cabinBg,
@@ -651,7 +1024,9 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${c.travelerRankTitle}  ·  스탬프 ${c.unlockedStampCount}/${c.allStamps.length}',
+                  '${c.travelerRankTitle}  ·  ${AppL10n.t('스탬프', 'Stamps', 'Tatak')} ${c.unlockedStampCount}/${c.allStamps.length}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -659,6 +1034,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
@@ -685,7 +1061,11 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
           child: Row(
             children: [
               _FilterChip(
-                label: '전체 (${c.modules.length})',
+                label: AppL10n.t(
+                  '전체 (${c.modules.length})',
+                  'All (${c.modules.length})',
+                  'Lahat (${c.modules.length})',
+                ),
                 selected: c.selectedGenre == null && !c.onlyOneHand,
                 onTap: () {
                   if (c.onlyOneHand) c.toggleOneHandFilter();
@@ -699,7 +1079,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                 GameGenre.strategy,
               ])
                 _FilterChip(
-                  label: genre.koreanLabel,
+                  label: AppL10n.genreLabel(genre),
                   icon: genre.icon,
                   selected: c.selectedGenre == genre,
                   onTap: () => c.setGenreFilter(
@@ -707,7 +1087,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                   ),
                 ),
               _FilterChip(
-                label: '한손 플레이',
+                label: AppL10n.t('한손 플레이', 'One-Hand', 'Isang Kamay'),
                 icon: Icons.touch_app_rounded,
                 selected: c.onlyOneHand,
                 onTap: c.toggleOneHandFilter,
@@ -725,13 +1105,21 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: HubTheme.cabinBorder),
             ),
-            child: const Column(
+            child: Column(
               children: [
-                Icon(Icons.luggage_rounded, size: 36, color: HubTheme.mist),
-                SizedBox(height: 10),
+                const Icon(
+                  Icons.luggage_rounded,
+                  size: 36,
+                  color: HubTheme.mist,
+                ),
+                const SizedBox(height: 10),
                 Text(
-                  '선택한 필터에 맞는 게임이 없습니다.',
-                  style: TextStyle(color: HubTheme.mist),
+                  AppL10n.t(
+                    '선택한 필터에 맞는 게임이 없습니다.',
+                    'No games match this filter.',
+                    'Walang larong tumugma sa filter.',
+                  ),
+                  style: const TextStyle(color: HubTheme.mist),
                 ),
               ],
             ),
@@ -759,26 +1147,41 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
               style: BorderStyle.solid,
             ),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.add_box_outlined, color: HubTheme.teal, size: 24),
-              SizedBox(width: 12),
+              const Icon(
+                Icons.add_box_outlined,
+                color: HubTheme.teal,
+                size: 24,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '확장 가능한 미니게임 라이브러리',
-                      style: TextStyle(
+                      AppL10n.t(
+                        '확장 가능한 미니게임 라이브러리',
+                        'Expandable Mini-Game Library',
+                        'Lumalawak na Koleksyon ng Laro',
+                      ),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         color: HubTheme.cream,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'MiniGameModule SDK 기반으로 새로운 여행 미니게임을 계속 쌓아갈 수 있습니다.',
-                      style: TextStyle(fontSize: 12, color: HubTheme.mist),
+                      AppL10n.t(
+                        'MiniGameModule SDK 기반으로 새로운 여행 미니게임을 계속 쌓아갈 수 있습니다.',
+                        'Powered by MiniGameModule SDK to keep adding offline travel games.',
+                        'Pinapagana ng MiniGameModule SDK para sa tuloy-tuloy na offline na laro.',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: HubTheme.mist,
+                      ),
                     ),
                   ],
                 ),

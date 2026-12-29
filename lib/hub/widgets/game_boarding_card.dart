@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../hub_sdk/hub_sdk.dart';
+import '../services/app_l10n.dart';
 import '../theme/hub_theme.dart';
 
 /// Boarding-pass inspired game cartridge card for the Passport Arcade Library.
@@ -100,7 +101,7 @@ class GameBoardingCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           _TagPill(
-                            label: meta.genre.koreanLabel,
+                            label: AppL10n.genreLabel(meta.genre),
                             bg: HubTheme.cabinBg.withValues(alpha: 0.72),
                             fg: HubTheme.cream,
                           ),
@@ -114,8 +115,8 @@ class GameBoardingCard extends StatelessWidget {
                       child: Row(
                         children: [
                           if (hasSavedSession) ...[
-                            const _TagPill(
-                              label: '이어하기 가능',
+                            _TagPill(
+                              label: AppL10n.t('이어하기 가능', 'Resume', 'Ituloy'),
                               bg: HubTheme.teal,
                               fg: HubTheme.cabinBg,
                               bold: true,
@@ -123,7 +124,7 @@ class GameBoardingCard extends StatelessWidget {
                             const SizedBox(width: 6),
                           ],
                           _TagPill(
-                            label: meta.durationLabel,
+                            label: AppL10n.durationLabel(meta),
                             bg: HubTheme.cabinBg.withValues(alpha: 0.76),
                             fg: HubTheme.cream,
                           ),
@@ -156,7 +157,7 @@ class GameBoardingCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            meta.title,
+                            AppL10n.gameTitle(meta),
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
@@ -166,7 +167,7 @@ class GameBoardingCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            meta.tagline,
+                            AppL10n.gameTagline(meta),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -192,9 +193,11 @@ class GameBoardingCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            '최고 기록',
-                            style: TextStyle(
+                          Text(
+                            AppL10n.t('최고 기록', 'Best Score', 'Pinakamataas'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
                               fontSize: 11,
                               color: HubTheme.mist,
                               fontWeight: FontWeight.w600,
@@ -202,7 +205,11 @@ class GameBoardingCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            bestScore > 0 ? '$bestScore${meta.scoreUnit}' : '기록 없음',
+                            bestScore > 0
+                                ? '$bestScore${AppL10n.scoreUnit(meta)}'
+                                : AppL10n.t('기록 없음', 'No record', 'Wala pa'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -217,7 +224,7 @@ class GameBoardingCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '스탬프 $earnedCount/${meta.stamps.length}',
+                          '${AppL10n.t('스탬프', 'Stamps', 'Tatak')} $earnedCount/${meta.stamps.length}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: HubTheme.mist,
@@ -253,7 +260,7 @@ class GameBoardingCard extends StatelessWidget {
                     // Info guide icon button
                     IconButton(
                       onPressed: onShowGuide,
-                      tooltip: '플레이 방법',
+                      tooltip: AppL10n.t('플레이 방법', 'How to Play', 'Paano Maglaro'),
                       icon: const Icon(Icons.info_outline_rounded, size: 22),
                       color: HubTheme.mist,
                       style: IconButton.styleFrom(
@@ -273,7 +280,7 @@ class GameBoardingCard extends StatelessWidget {
                         backgroundColor: meta.accentColor,
                         foregroundColor: HubTheme.cabinBg,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                          horizontal: 14,
                           vertical: 11,
                         ),
                         shape: RoundedRectangleBorder(
@@ -282,7 +289,9 @@ class GameBoardingCard extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 20),
                       label: Text(
-                        hasSavedSession ? '이어하기' : '플레이',
+                        hasSavedSession
+                            ? AppL10n.t('이어하기', 'Resume', 'Ituloy')
+                            : AppL10n.t('플레이', 'Play', 'Laro'),
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14,

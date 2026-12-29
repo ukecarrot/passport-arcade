@@ -7,6 +7,7 @@ import 'games/pocket_picross/picross_catalog.dart';
 import 'games/pocket_picross/picross_engine.dart';
 import 'games/pocket_picross/picross_screen.dart';
 import 'games/pocket_picross/pocket_picross_module.dart';
+import 'hub/services/app_l10n.dart';
 import 'hub/services/offline_storage.dart';
 import 'hub/services/sound_manager.dart';
 import 'hub/theme/hub_theme.dart';
@@ -17,7 +18,8 @@ import 'hub_sdk/hub_sdk.dart';
 ///
 /// Installs side-by-side with Passport Arcade, launches directly into the
 /// Monster Picross experience with Pokemon-style 8-bit chiptune BGM,
-/// 20 handcrafted full-color pixel-art monsters, and 100% offline auto-save.
+/// 50 handcrafted full-color pixel-art monsters, 3 languages (KO/EN/TL),
+/// and 100% offline auto-save.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([
@@ -56,7 +58,7 @@ class MonsterPicrossStandaloneApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '몬스터 피크로스',
+      title: 'Monster Picross',
       debugShowCheckedModeBanner: false,
       theme: HubTheme.build(),
       home: MonsterPicrossStandaloneHome(
@@ -92,6 +94,7 @@ class _MonsterPicrossStandaloneHomeState
   bool _inGame = false;
   late bool _soundOn;
   late bool _hapticOn;
+  late AppLanguage _language;
   StampDefinition? _activeToast;
   Timer? _toastTimer;
 
@@ -100,6 +103,8 @@ class _MonsterPicrossStandaloneHomeState
     super.initState();
     _soundOn = widget.storage.soundEnabled;
     _hapticOn = widget.storage.hapticsEnabled;
+    _language = AppLanguage.fromCode(widget.storage.languageCode);
+    AppL10n.instance.setLanguage(_language);
     widget.soundManager.enabled = _soundOn;
   }
 
@@ -117,6 +122,150 @@ class _MonsterPicrossStandaloneHomeState
         setState(() => _activeToast = null);
       }
     });
+  }
+
+  Future<void> _setLanguage(AppLanguage lang) async {
+    await widget.storage.setLanguageCode(lang.code);
+    AppL10n.instance.setLanguage(lang);
+    widget.soundManager.play(GameSfx.tap);
+    if (_hapticOn) HapticFeedback.selectionClick();
+    if (mounted) {
+      setState(() => _language = lang);
+    }
+  }
+
+  void _showLanguageSheet() {
+    widget.soundManager.play(GameSfx.tap);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: HubTheme.cabinCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: HubTheme.cabinBorder,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.language_rounded,
+                      color: HubTheme.gold,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        AppL10n.t(
+                          '언어 선택',
+                          'Select Language',
+                          'Pumili ng Wika',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: HubTheme.cream,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                for (final lang in AppLanguage.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      key: ValueKey<String>('standalone_lang_${lang.code}'),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        _setLanguage(lang);
+                        Navigator.of(ctx).pop();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _language == lang
+                              ? HubTheme.gold.withValues(alpha: 0.16)
+                              : HubTheme.cabinSurface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: _language == lang
+                                ? HubTheme.gold
+                                : HubTheme.cabinBorder,
+                            width: _language == lang ? 1.5 : 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _language == lang
+                                    ? HubTheme.gold
+                                    : HubTheme.cabinBg,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                lang.shortLabel,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: _language == lang
+                                      ? HubTheme.cabinBg
+                                      : HubTheme.mist,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                lang.nativeName,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: _language == lang
+                                      ? HubTheme.gold
+                                      : HubTheme.cream,
+                                ),
+                              ),
+                            ),
+                            if (_language == lang)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                color: HubTheme.gold,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _toggleSound() async {
@@ -170,7 +319,11 @@ class _MonsterPicrossStandaloneHomeState
           children: [
             PocketPicrossScreen(
               host: _createBridge(),
-              exitLabel: '타이틀 화면',
+              exitLabel: AppL10n.t(
+                '타이틀 화면',
+                'Title Screen',
+                'Pangunahing Screen',
+              ),
               enableBgm: widget.enableBgm && _soundOn,
             ),
             if (_activeToast != null)
@@ -190,6 +343,7 @@ class _MonsterPicrossStandaloneHomeState
     final totalCount = PicrossCatalog.monsters.length;
     final bestScore = widget.storage.getBestScore(_gameId);
     final hasSave = widget.storage.loadGameState(_gameId) != null;
+    final scoreUnit = AppL10n.t('점', ' pts', ' pts');
 
     return Scaffold(
       backgroundColor: HubTheme.cabinBg,
@@ -224,7 +378,7 @@ class _MonsterPicrossStandaloneHomeState
                           ),
                         ),
                         child: const Text(
-                          'OFFLINE EDITION · v1.1.0',
+                          'OFFLINE EDITION · v1.2.0',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -240,6 +394,44 @@ class _MonsterPicrossStandaloneHomeState
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        InkWell(
+                          key: const ValueKey<String>('standalone_lang_btn'),
+                          onTap: _showLanguageSheet,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: HubTheme.cabinCard,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: HubTheme.gold.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.language_rounded,
+                                  size: 15,
+                                  color: HubTheme.gold,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _language.shortLabel,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: HubTheme.cream,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         _MiniToggleIcon(
                           key: const ValueKey<String>(
                             'standalone_sound_toggle',
@@ -248,7 +440,11 @@ class _MonsterPicrossStandaloneHomeState
                               ? Icons.volume_up_rounded
                               : Icons.volume_off_rounded,
                           active: _soundOn,
-                          tooltip: '사운드 & BGM',
+                          tooltip: AppL10n.t(
+                            '사운드 & BGM',
+                            'Sound & BGM',
+                            'Tunog at BGM',
+                          ),
                           onTap: _toggleSound,
                         ),
                         const SizedBox(width: 8),
@@ -260,7 +456,7 @@ class _MonsterPicrossStandaloneHomeState
                               ? Icons.vibration_rounded
                               : Icons.mobile_off_rounded,
                           active: _hapticOn,
-                          tooltip: '진동',
+                          tooltip: AppL10n.t('진동', 'Haptics', 'Panginginig'),
                           onTap: _toggleHaptic,
                         ),
                       ],
@@ -302,9 +498,13 @@ class _MonsterPicrossStandaloneHomeState
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  '몬스터 피크로스',
-                  style: TextStyle(
+                Text(
+                  AppL10n.t(
+                    '몬스터 피크로스',
+                    'Monster Picross',
+                    'Monster Picross',
+                  ),
+                  style: const TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w900,
                     color: HubTheme.cream,
@@ -312,10 +512,14 @@ class _MonsterPicrossStandaloneHomeState
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  '숫자 힌트로 숨겨진 포켓몬 스타일 픽셀 몬스터 50종을 포획하세요!',
+                Text(
+                  AppL10n.t(
+                    '숫자 힌트로 숨겨진 포켓몬 스타일 픽셀 몬스터 50종을 포획하세요!',
+                    'Solve number clues to catch 50 full-color pocket pixel monsters!',
+                    'Lutasin ang mga numerong pahiwatig para mahuli ang 50 pixel monster!',
+                  ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13.5,
                     color: HubTheme.mist,
                     height: 1.4,
@@ -334,21 +538,25 @@ class _MonsterPicrossStandaloneHomeState
                       color: HubTheme.emerald.withValues(alpha: 0.35),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.music_note_rounded,
                         size: 14,
                         color: HubTheme.emerald,
                       ),
-                      SizedBox(width: 5),
+                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
-                          '8-bit 레트로 포켓몬 감성 BGM 2곡 내장 (오프라인)',
+                          AppL10n.t(
+                            '8-bit 레트로 포켓몬 감성 BGM 2곡 내장 (오프라인)',
+                            '2 Built-in 8-bit Retro Chiptune BGMs (Offline)',
+                            '2 Built-in 8-bit Retro BGM (Offline)',
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             color: HubTheme.emerald,
@@ -373,7 +581,11 @@ class _MonsterPicrossStandaloneHomeState
                         children: [
                           Expanded(
                             child: _StatBlock(
-                              label: '몬스터 도감',
+                              label: AppL10n.t(
+                                '몬스터 도감',
+                                'Monster Dex',
+                                'Listahan',
+                              ),
                               value: '$caughtCount / $totalCount',
                               color: HubTheme.gold,
                             ),
@@ -385,8 +597,12 @@ class _MonsterPicrossStandaloneHomeState
                           ),
                           Expanded(
                             child: _StatBlock(
-                              label: '최고 점수',
-                              value: '$bestScore점',
+                              label: AppL10n.t(
+                                '최고 점수',
+                                'Best Score',
+                                'Pinakamataas',
+                              ),
+                              value: '$bestScore$scoreUnit',
                               color: HubTheme.teal,
                             ),
                           ),
@@ -399,8 +615,8 @@ class _MonsterPicrossStandaloneHomeState
                             child: _StatBlock(
                               label: 'BGM',
                               value: _soundOn
-                                  ? snapshot.bgmTrack.label
-                                  : '음소거',
+                                  ? snapshot.bgmTrack.localizedLabel
+                                  : AppL10n.t('음소거', 'Muted', 'Naka-mute'),
                               color: HubTheme.emerald,
                             ),
                           ),
@@ -446,7 +662,17 @@ class _MonsterPicrossStandaloneHomeState
                     ),
                     icon: const Icon(Icons.play_arrow_rounded, size: 26),
                     label: Text(
-                      hasSave ? '이어서 플레이하기' : '모험 시작하기',
+                      hasSave
+                          ? AppL10n.t(
+                              '이어서 플레이하기',
+                              'Continue Adventure',
+                              'Ituloy ang Laro',
+                            )
+                          : AppL10n.t(
+                              '모험 시작하기',
+                              'Start Adventure',
+                              'Simulan ang Laro',
+                            ),
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w900,
@@ -455,10 +681,14 @@ class _MonsterPicrossStandaloneHomeState
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  '5×5 입문 · 10×10 클래식 · 12×12 베테랑 · 15×15 마스터 · 100% 오프라인',
+                Text(
+                  AppL10n.t(
+                    '5×5 입문 · 10×10 클래식 · 12×12 베테랑 · 15×15 마스터 · 100% 오프라인',
+                    '5×5 Novice · 10×10 Classic · 12×12 Veteran · 15×15 Master · Offline',
+                    '5×5 Baguhan · 10×10 Klasiko · 12×12 Beterano · 15×15 Master · Offline',
+                  ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: HubTheme.mist),
+                  style: const TextStyle(fontSize: 11, color: HubTheme.mist),
                 ),
               ],
             ),
@@ -502,7 +732,7 @@ class _MonsterPicrossStandaloneHomeState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '도감 업적 달성 · ${stamp.cityCode}',
+                    '${AppL10n.t('도감 업적 달성', 'Dex Achievement', 'Tagumpay sa Listahan')} · ${stamp.cityCode}',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -510,7 +740,7 @@ class _MonsterPicrossStandaloneHomeState
                     ),
                   ),
                   Text(
-                    stamp.title,
+                    AppL10n.stampTitle(stamp),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
