@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../hub_sdk/hub_sdk.dart';
 import '../services/hub_controller.dart';
+import '../services/update_service.dart';
 import '../theme/hub_theme.dart';
 import '../widgets/game_boarding_card.dart';
+import '../widgets/update_dialog.dart';
 import 'game_host_screen.dart';
 import 'passport_tab.dart';
 
@@ -24,11 +26,21 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onHubChanged);
+    widget.controller.updateService.addListener(_onHubChanged);
+    _initUpdater();
+  }
+
+  Future<void> _initUpdater() async {
+    await widget.controller.updateService.initAppInfo();
+    if (widget.controller.autoCheckUpdates) {
+      await widget.controller.updateService.checkForUpdates(silent: true);
+    }
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_onHubChanged);
+    widget.controller.updateService.removeListener(_onHubChanged);
     super.dispose();
   }
 
@@ -167,15 +179,21 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
 
   void _showSettingsSheet() {
     widget.controller.playSfx(GameSfx.tap);
+    final updater = widget.controller.updateService;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: HubTheme.cabinCard,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
+        return ListenableBuilder(
+          listenable: Listenable.merge([widget.controller, updater]),
+          builder: (ctx, _) {
+            final isChecking = updater.status == UpdateStatus.checking;
+            final hasUpdate = updater.hasUpdateAvailable;
+
             return SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
@@ -195,7 +213,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      '기내 설정 & 라이브러리 정보',
+                      '기내 설정 & 앱 업데이트',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -203,6 +221,126 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
+                    // In-App Update Card
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: hasUpdate
+                            ? HubTheme.gold.withValues(alpha: 0.14)
+                            : HubTheme.cabinSurface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: hasUpdate ? HubTheme.gold : HubTheme.cabinBorder,
+                          width: hasUpdate ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                hasUpdate
+                                    ? Icons.system_update_rounded
+                                    : Icons.verified_rounded,
+                                color: hasUpdate ? HubTheme.gold : HubTheme.teal,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Passport Arcade v${updater.currentVersion}',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: HubTheme.cream,
+                                      ),
+                                    ),
+                                    Text(
+                                      updater.statusMessage.isNotEmpty
+                                          ? updater.statusMessage
+                                          : '네트워크 연결 시 새 게임 업데이트를 자동 감지합니다',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: hasUpdate
+                                            ? HubTheme.gold
+                                            : HubTheme.mist,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              key: const ValueKey('settings_update_btn'),
+                              onPressed: isChecking
+                                  ? null
+                                  : () async {
+                                      if (hasUpdate) {
+                                        Navigator.of(ctx).pop();
+                                        UpdateDialog.show(context, updater);
+                                      } else {
+                                        await updater.checkForUpdates(
+                                          silent: false,
+                                        );
+                                        if (updater.hasUpdateAvailable &&
+                                            ctx.mounted) {
+                                          Navigator.of(ctx).pop();
+                                          if (mounted) {
+                                            UpdateDialog.show(context, updater);
+                                          }
+                                        }
+                                      }
+                                    },
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    hasUpdate ? HubTheme.gold : HubTheme.teal,
+                                foregroundColor: HubTheme.cabinBg,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: isChecking
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: HubTheme.cabinBg,
+                                      ),
+                                    )
+                                  : Icon(
+                                      hasUpdate
+                                          ? Icons.download_for_offline_rounded
+                                          : Icons.refresh_rounded,
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                isChecking
+                                    ? '업데이트 확인 중...'
+                                    : (hasUpdate
+                                        ? '${updater.latestRelease!.tagName} 지금 업데이트'
+                                        : '업데이트 확인'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('오프라인 효과음 (SFX)'),
@@ -212,10 +350,7 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ),
                       activeThumbColor: HubTheme.gold,
                       value: widget.controller.soundEnabled,
-                      onChanged: (_) async {
-                        await widget.controller.toggleSound();
-                        setModalState(() {});
-                      },
+                      onChanged: (_) => widget.controller.toggleSound(),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -226,54 +361,35 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                       ),
                       activeThumbColor: HubTheme.gold,
                       value: widget.controller.hapticsEnabled,
-                      onChanged: (_) async {
-                        await widget.controller.toggleHaptics();
-                        setModalState(() {});
-                      },
+                      onChanged: (_) => widget.controller.toggleHaptics(),
                     ),
-                    const Divider(color: HubTheme.cabinBorder, height: 24),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: HubTheme.cabinSurface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: HubTheme.cabinBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.extension_rounded,
-                            color: HubTheme.teal,
-                            size: 22,
+                    const Divider(color: HubTheme.cabinBorder, height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '탑재 라이브러리: ${widget.controller.modules.length}종',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: HubTheme.mist,
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '모듈형 Hub SDK v1.0 · 현재 ${widget.controller.modules.length}개 미니게임 라이브러리 탑재됨. 새 게임을 GameRegistry에 추가해 확장할 수 있습니다.',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: HubTheme.mist,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () async {
-                          await widget.controller.resetProgress();
-                          if (ctx.mounted) Navigator.of(ctx).pop();
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: HubTheme.danger,
                         ),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: const Text('모든 기록 초기화'),
-                      ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await widget.controller.resetProgress();
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: HubTheme.danger,
+                          ),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                          ),
+                          label: const Text('모든 기록 초기화'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -288,6 +404,8 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final hasUpdate = c.updateService.hasUpdateAvailable;
+
     return Scaffold(
       backgroundColor: HubTheme.cabinBg,
       body: SafeArea(
@@ -365,11 +483,17 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
                     ),
                   ),
                   IconButton(
+                    key: const ValueKey('hub_settings_btn'),
                     onPressed: _showSettingsSheet,
-                    tooltip: '설정',
-                    icon: const Icon(
-                      Icons.tune_rounded,
-                      color: HubTheme.cream,
+                    tooltip: '설정 및 업데이트',
+                    icon: Badge(
+                      isLabelVisible: hasUpdate,
+                      backgroundColor: HubTheme.coral,
+                      smallSize: 9,
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        color: HubTheme.cream,
+                      ),
                     ),
                   ),
                 ],
@@ -424,10 +548,91 @@ class _HubHomeScreenState extends State<HubHomeScreen> {
   Widget _buildLibraryTab(HubController c) {
     final filtered = c.filteredModules;
     final unlockedStamps = c.storage.unlockedStamps;
+    final updater = c.updateService;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
       children: [
+        // Live In-App Update Available Banner (shown automatically when online & newer version exists!)
+        if (updater.hasUpdateAvailable && updater.latestRelease != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  HubTheme.gold.withValues(alpha: 0.24),
+                  HubTheme.coral.withValues(alpha: 0.16),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: HubTheme.gold, width: 1.4),
+            ),
+            child: InkWell(
+              key: const ValueKey('hub_update_banner'),
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {
+                c.playSfx(GameSfx.tap);
+                UpdateDialog.show(context, updater);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.system_update_rounded,
+                      color: HubTheme.gold,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '새 버전 ${updater.latestRelease!.tagName} 출시!',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: HubTheme.gold,
+                            ),
+                          ),
+                          const Text(
+                            '깃허브 이동 없이 앱 안에서 바로 업데이트하세요',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: HubTheme.cream,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HubTheme.gold,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        '업데이트',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: HubTheme.cabinBg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         // Compact Traveler Status Strip
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

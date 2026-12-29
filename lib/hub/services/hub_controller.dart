@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../hub_sdk/hub_sdk.dart';
 import 'offline_storage.dart';
 import 'sound_manager.dart';
+import 'update_service.dart';
 
 /// Central state controller for the Passport Arcade Hub.
 class HubController extends ChangeNotifier {
@@ -11,11 +12,16 @@ class HubController extends ChangeNotifier {
     required this.storage,
     required this.modules,
     SoundManager? soundManager,
-  }) : soundManager = soundManager ?? SoundManager(enabled: storage.soundEnabled);
+    UpdateService? updateService,
+    this.autoCheckUpdates = true,
+  })  : soundManager = soundManager ?? SoundManager(enabled: storage.soundEnabled),
+        updateService = updateService ?? UpdateService();
 
   final OfflineStorage storage;
   final List<MiniGameModule> modules;
   final SoundManager soundManager;
+  final UpdateService updateService;
+  final bool autoCheckUpdates;
 
   GameGenre? _selectedGenre;
   bool _onlyOneHand = false;
@@ -141,6 +147,7 @@ class HubController extends ChangeNotifier {
   @override
   void dispose() {
     soundManager.dispose();
+    updateService.dispose();
     super.dispose();
   }
 }

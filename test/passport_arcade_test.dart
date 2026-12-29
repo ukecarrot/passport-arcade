@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:passport_arcade/games/carry_on_packer/packer_engine.dart';
 import 'package:passport_arcade/games/game_registry.dart';
@@ -11,6 +16,7 @@ import 'package:passport_arcade/games/yacht_dice/yacht_dice_engine.dart';
 import 'package:passport_arcade/hub/services/hub_controller.dart';
 import 'package:passport_arcade/hub/services/offline_storage.dart';
 import 'package:passport_arcade/hub/services/sound_manager.dart';
+import 'package:passport_arcade/hub/services/update_service.dart';
 import 'package:passport_arcade/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -297,6 +303,7 @@ void main() {
         storage: storage,
         modules: GameRegistry.modules,
         soundManager: SoundManager(enabled: false),
+        autoCheckUpdates: false,
       );
 
       tester.view.physicalSize = const Size(430, 932);
@@ -377,6 +384,133 @@ void main() {
       expect(find.textContaining('서울 메트로'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('metro_hint_btn')));
       await tester.pumpAndSettle();
+
+      controller.dispose();
+    });
+  });
+
+  group('In-App UpdateService & Hub Update UI', () {
+    test('compares semver accurately and selects ABI-matched APK asset', () {
+      expect(UpdateService.compareSemver('v1.4.0', '1.3.0+5'), greaterThan(0));
+      expect(UpdateService.compareSemver('v1.3.0', '1.3.0'), 0);
+      expect(UpdateService.compareSemver('v1.2.1', '1.3.0'), lessThan(0));
+
+      final sampleRelease = <String, dynamic>{
+        'tag_name': 'v1.4.0',
+        'name': 'Passport Arcade v1.4.0',
+        'body': '신규 미니게임 추가!',
+        'assets': [
+          {
+            'name': 'passport-arcade-v1.4.0-arm64.apk',
+            'size': 25000000,
+            'browser_download_url':
+                'https://example.com/passport-arcade-v1.4.0-arm64.apk',
+          },
+          {
+            'name': 'passport-arcade-v1.4.0-universal.apk',
+            'size': 56000000,
+            'browser_download_url':
+                'https://example.com/passport-arcade-v1.4.0-universal.apk',
+          },
+        ],
+      };
+
+      final arm64Pick = UpdateService.parseLatestReleaseJson(
+        sampleRelease,
+        const ['arm64-v8a', 'armeabi-v7a'],
+      );
+      expect(arm64Pick?.apkName, 'passport-arcade-v1.4.0-arm64.apk');
+      expect(arm64Pick?.isArm64Build, isTrue);
+
+      final universalPick = UpdateService.parseLatestReleaseJson(
+        sampleRelease,
+        const ['armeabi-v7a'],
+      );
+      expect(universalPick?.apkName, 'passport-arcade-v1.4.0-universal.apk');
+    });
+
+    testWidgets(
+        'detects new release on startup, displays Hub banner, and opens UpdateDialog',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const updaterChannel =
+          MethodChannel('com.voyagearcade.passport_arcade/updater');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(updaterChannel, (call) async {
+        if (call.method == 'getAppInfo') {
+          return <String, dynamic>{
+            'versionName': '1.3.0',
+            'versionCode': 5,
+            'supportedAbis': <String>['arm64-v8a'],
+            'updatesDir': '/tmp',
+          };
+        }
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(updaterChannel, null);
+      });
+
+      final storage = await OfflineStorage.init();
+      final mockClient = MockClient((req) async {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'tag_name': 'v1.9.0',
+              'name': 'Passport Arcade v1.9.0',
+              'body': '새로운 여행 게임과 성능 최적화가 포함되었습니다.',
+              'assets': [
+                {
+                  'name': 'passport-arcade-v1.9.0-arm64.apk',
+                  'size': 26214400,
+                  'browser_download_url':
+                      'https://example.com/passport-arcade-v1.9.0-arm64.apk',
+                },
+              ],
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final updater = UpdateService(httpClient: mockClient);
+      final controller = HubController(
+        storage: storage,
+        modules: GameRegistry.modules,
+        soundManager: SoundManager(enabled: false),
+        updateService: updater,
+        autoCheckUpdates: true,
+      );
+
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(PassportArcadeApp(controller: controller));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      // Update banner automatically appeared at top of Library!
+      expect(updater.status, UpdateStatus.updateAvailable);
+      expect(find.byKey(const ValueKey('hub_update_banner')), findsOneWidget);
+      expect(find.text('새 버전 v1.9.0 출시!'), findsOneWidget);
+
+      // Tapping banner opens UpdateDialog with release notes & install CTA
+      await tester.tap(find.byKey(const ValueKey('hub_update_banner')));
+      await tester.pumpAndSettle();
+      expect(find.text('새 업데이트 출시!'), findsOneWidget);
+      expect(find.byKey(const ValueKey('update_download_install_btn')),
+          findsOneWidget);
+
+      // Close dialog, open Settings sheet, verify update button also present
+      await tester.tap(find.text('나중에 할게요'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('hub_settings_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('settings_update_btn')), findsOneWidget);
+      expect(find.text('v1.9.0 지금 업데이트'), findsOneWidget);
 
       controller.dispose();
     });
