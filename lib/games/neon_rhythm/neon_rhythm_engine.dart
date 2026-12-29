@@ -242,6 +242,8 @@ class NeonRhythmEngine {
     }
   }
 
+  double _lastSyncedAudioPos = 0.0;
+
   void startSong() {
     notes
       ..clear()
@@ -253,6 +255,7 @@ class NeonRhythmEngine {
     isPlaying = true;
     isFinished = false;
     songTime = 0.0;
+    _lastSyncedAudioPos = 0.0;
     score = 0;
     combo = 0;
     maxCombo = 0;
@@ -264,12 +267,16 @@ class NeonRhythmEngine {
     lastJudgmentTimer = 0.0;
   }
 
-  /// Gently reconciles visual clock with actual audio playback position.
+  /// Gently reconciles visual clock with actual advancing hardware audio playback.
+  /// Never rewinds to 0 if audio failed to load or is muted/stalled.
   void syncAudioPosition(double audioSeconds) {
     if (!isPlaying || isFinished) return;
-    if ((audioSeconds - songTime).abs() > 0.045 &&
-        audioSeconds >= 0 &&
-        audioSeconds <= track.durationSeconds + 0.5) {
+    if (audioSeconds <= 0.08 || audioSeconds <= _lastSyncedAudioPos + 0.01) {
+      return;
+    }
+    _lastSyncedAudioPos = audioSeconds;
+    final drift = (audioSeconds - songTime).abs();
+    if (drift > 0.05 && drift < 1.5 && audioSeconds <= track.durationSeconds) {
       songTime = audioSeconds;
     }
   }

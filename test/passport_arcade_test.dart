@@ -265,9 +265,15 @@ void main() {
         }
       }
 
-      // Play track 0 with exact PERFECT hits
+      // Play track 0 with exact PERFECT hits, verifying stalled 0.0 audio never rewinds songTime
       engine.selectTrack(0);
       engine.startSong();
+      engine.step(0.04);
+      final afterStep = engine.songTime;
+      expect(afterStep, greaterThan(0.02));
+      engine.syncAudioPosition(0.0);
+      expect(engine.songTime, afterStep);
+
       for (final n in engine.notes) {
         engine.songTime = n.timeSeconds;
         expect(engine.tapLane(n.lane), HitJudgment.perfect);

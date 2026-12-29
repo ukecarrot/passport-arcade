@@ -92,12 +92,18 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
 
     if (_isPaused || !_engine.isPlaying) return;
 
-    // Periodically reconcile visual clock with hardware audio position
+    // Periodically reconcile visual clock ONLY when hardware audio is actively playing
     _syncAccum += dt;
-    if (_syncAccum >= 0.25 && _musicPlayer != null) {
+    if (_syncAccum >= 0.30 &&
+        _musicPlayer != null &&
+        _musicPlayer!.state == PlayerState.playing) {
       _syncAccum = 0.0;
       _musicPlayer!.getCurrentPosition().then((pos) {
-        if (mounted && pos != null && _engine.isPlaying && !_isPaused) {
+        if (mounted &&
+            pos != null &&
+            _engine.isPlaying &&
+            !_isPaused &&
+            _musicPlayer?.state == PlayerState.playing) {
           _engine.syncAudioPosition(pos.inMicroseconds / 1e6);
         }
       }).catchError((_) {});
@@ -203,7 +209,7 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                     Expanded(
                       child: Listener(
                         key: ValueKey('rhythm_lane_$lane'),
-                        behavior: HitTestBehavior.translucent,
+                        behavior: HitTestBehavior.opaque,
                         onPointerDown: (_) => _onLaneTap(lane),
                         child: Align(
                           alignment: const Alignment(0, 0.91),
@@ -296,10 +302,16 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                 ),
               ),
             ),
-          // Top HUD
-          SafeArea(
-            child: Column(
-              children: [
+          // Top HUD (bounded strictly to top bar so playfield below is 100% touchable)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 GameHudBar(
                   onPause: () {
                     if (_engine.isPlaying) {
@@ -418,6 +430,7 @@ class _NeonRhythmScreenState extends State<NeonRhythmScreen>
                   ),
               ],
             ),
+          ),
           ),
           // Track Selection Lobby
           if (!_engine.isPlaying && !_engine.isFinished) _buildTrackLobby(),

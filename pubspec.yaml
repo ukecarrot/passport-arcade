@@ -2,7 +2,7 @@ name: passport_arcade
 description: "Passport Arcade — Offline Travel Mini-Game Hub & Modular Game Library."
 publish_to: 'none'
 
-version: 1.2.0+3
+version: 1.2.1+4
 
 environment:
   sdk: ^3.14.0
