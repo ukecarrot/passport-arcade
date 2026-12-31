@@ -57,7 +57,7 @@ class UpdateService extends ChangeNotifier {
 
   static const String repoOwner = 'ukecarrot';
   static const String repoName = 'passport-arcade';
-  static const String fallbackVersion = '1.7.0';
+  static const String fallbackVersion = '1.8.0';
   static const MethodChannel _channel =
       MethodChannel('com.voyagearcade.passport_arcade/updater');
 

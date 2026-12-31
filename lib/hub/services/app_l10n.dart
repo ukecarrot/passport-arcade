@@ -143,6 +143,9 @@ class AppL10n extends ValueNotifier<AppLanguage> {
     'pocket_picross': ('Monster Picross', 'Monster Picross'),
     'tap_hoops': ('Sky Dunk Tap', 'Sky Dunk Tap'),
     'top_racer': ('Grand Prix Top Racer', 'Grand Prix Top Racer'),
+    'mole_blitz': ('Mole Blitz 50', 'Mole Blitz 50'),
+    'croc_dentist': ('Croc Dentist Roulette', 'Croc Dentist Roulette'),
+    'barrel_pop': ('Pirate Barrel Pop', 'Pirate Barrel Pop'),
   };
 
   static const Map<String, (String en, String tl)> _gameTaglines = {
@@ -189,6 +192,18 @@ class AppL10n extends ValueNotifier<AppLanguage> {
     'top_racer': (
       'Top-down 2D Grand Prix racing on Monaco, Suzuka & Monza with drift nitro',
       'Top-down 2D karera sa Monaco, Suzuka at Monza na may drift nitro boost',
+    ),
+    'mole_blitz': (
+      'Whack-a-mole arcade with 50 stages across 5 worlds + 3-heart Endless Challenge',
+      'Whack-a-mole arcade na may 50 stage sa 5 mundo + 3-pusong Endless Challenge',
+    ),
+    'croc_dentist': (
+      'Press 14 alligator teeth avoiding the 1 sore tooth — Solo Cash-Out & 2–6P Party',
+      'Pindutin ang 14 ngipin ng buwaya iwas sa 1 masakit — Solo Cash-Out at 2–6P Party',
+    ),
+    'barrel_pop': (
+      'Stab swords into 16 barrel slots without launching the Pirate — Solo & 2–6P Party',
+      'Itusok ang espada sa 16 butas nang hindi tumatalon ang Pirata — Solo at 2–6P Party',
     ),
   };
 
@@ -267,12 +282,12 @@ class AppL10n extends ValueNotifier<AppLanguage> {
     ),
     'neon_rhythm': (
       [
-        'Pick from 3 original offline tracks (Seoul 104, Tokyo 124, Paris 142 BPM).',
+        'Pick from 5 Google Flow Music tracks + 3 original offline tracks.',
         'Tap the 4 lanes when notes reach the golden judgment line (multi-touch ready).',
         'Adjust Hi-Speed (1.0x–1.6x) and aim for S+ Rank & Full Combo!',
       ],
       [
-        'Pumili sa 3 orihinal na offline na kanta (Seoul 104, Tokyo 124, Paris 142 BPM).',
+        'Pumili sa 5 Google Flow Music at 3 orihinal na offline na kanta.',
         'I-tap ang 4 na lane pagdating ng nota sa gintong linya (multi-touch ready).',
         'I-adjust ang bilis (1.0x–1.6x) at habulin ang S+ Rank at Full Combo!',
       ],
@@ -325,6 +340,42 @@ class AppL10n extends ValueNotifier<AppLanguage> {
         'Gamitin ang NITRO sa tuwid na daan para lampasan ang 3 AI at manalo sa 3 lap!',
       ],
     ),
+    'mole_blitz': (
+      [
+        'Whack moles popping out of burrows! Golden Crown (+35) & Clock (+3s/Heart) give bonuses.',
+        'Helmet moles take 2 taps to crack—never tap red Bomb moles!',
+        'Conquer 50 stages across 5 worlds (3×3 to 4×4) or chase high scores in Endless Challenge.',
+      ],
+      [
+        'Paluin ang mga mole na lumalabas! May bonus ang Golden Crown (+35) at Clock (+3s/Puso).',
+        'Dalawang tap ang kailangan sa Helmet mole—huwag pindutin ang pulang Bomb mole!',
+        'Tapusin ang 50 stage sa 5 mundo (3×3 hanggang 4×4) o habulin ang rekord sa Challenge Mode.',
+      ],
+    ),
+    'croc_dentist': (
+      [
+        'Pick Solo Risk/Cash-Out mode or 2–6P Pass-and-Play Party mode with friends.',
+        'Press safe teeth among the alligator’s 14 upper & lower teeth—avoid the 1 sore tooth!',
+        'In Solo mode, Cash Out anytime to bank your score or clear all 13 for a +150 bonus!',
+      ],
+      [
+        'Pumili ng Solo Risk/Cash-Out mode o 2–6P Pass-and-Play Party mode kasama ang kaibigan.',
+        'Pindutin ang ligtas na ngipin sa 14 ngipin ng buwaya—iwasan ang 1 masakit na ngipin!',
+        'Sa Solo mode, mag-Cash Out anumang oras o ubusin ang 13 ligtas para sa +150 bonus!',
+      ],
+    ),
+    'barrel_pop': (
+      [
+        'Pick Solo Treasure mode or 2–6P Pass-and-Play Party mode with friends.',
+        'Tap any of the 16 oak barrel slots to stab a colored sword—avoid the secret trap slot!',
+        'In Solo mode, Cash Out anytime or stab all 15 safe slots to win a +200 JACKPOT!',
+      ],
+      [
+        'Pumili ng Solo Treasure mode o 2–6P Pass-and-Play Party mode kasama ang kaibigan.',
+        'Pindutin ang isa sa 16 butas ng bariles para magtusok ng espada—iwasan ang bitag!',
+        'Sa Solo mode, mag-Cash Out anumang oras o itusok ang 15 ligtas para sa +200 JACKPOT!',
+      ],
+    ),
   };
 
   // (enTitle, enDesc, tlTitle, tlDesc)
@@ -362,5 +413,14 @@ class AppL10n extends ValueNotifier<AppLanguage> {
     'racer_first_finish': ('Checkered Flag', 'Finish 3-lap GP race', 'Checkered Flag', 'Tapusin ang 3 lap na karera'),
     'racer_podium_win': ('Grand Prix Winner', 'Finish in 1st Place', 'Kampeon ng GP', 'Mag-1st Place sa karera'),
     'racer_circuit_master': ('World Circuit Master', 'Finish all 3 circuits', 'Hari ng Sirkito', 'Tapusin ang 3 sirkito'),
+    'mole_stage_10': ('Meadow Hunter', 'Clear 10 Mole stages', 'Hunter ng Parang', 'Tapusin 10 Mole stage'),
+    'mole_stage_50': ('50-Stage Conqueror', 'Clear all 50 Mole stages', 'Hari ng 50 Stage', 'Tapusin lahat ng 50 stage'),
+    'mole_challenge_500': ('Challenge Master', 'Score 500+ in Challenge', 'Challenge Master', '500+ puntos sa Challenge'),
+    'croc_first_clear': ('Brave Dentist', 'Bank or clear a Solo round', 'Matapang na Dentista', 'Tapusin o i-Cash Out ang Solo'),
+    'croc_streak_10': ('10-Tooth Iron Nerve', '10 safe teeth in a row', '10 Sunod na Ligtas', '10 ligtas na ngipin sunod'),
+    'croc_party_round': ('Travel Party Host', 'Finish a Party round', 'Host ng Party', 'Tapusin 1 Party round'),
+    'barrel_safe_8': ('Careful Swordsman', 'Stab 8 safe swords in 1 round', 'Maingat na Espadador', '8 ligtas na espada sa 1 round'),
+    'barrel_jackpot': ('Barrel Jackpot', 'Clear all 15 safe slots', 'Barrel Jackpot', 'Tapusin lahat ng 15 ligtas'),
+    'barrel_party_king': ('Deck Party Captain', 'Finish a Party round', 'Kapitan ng Party', 'Tapusin 1 Party round'),
   };
 }

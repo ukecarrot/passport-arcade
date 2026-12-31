@@ -5,10 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:passport_arcade/games/barrel_pop/barrel_pop_engine.dart';
 import 'package:passport_arcade/games/carry_on_packer/packer_engine.dart';
+import 'package:passport_arcade/games/croc_dentist/croc_dentist_engine.dart';
 import 'package:passport_arcade/games/game_registry.dart';
 import 'package:passport_arcade/games/inflight_tycoon/inflight_tycoon_engine.dart';
 import 'package:passport_arcade/games/metro_link/metro_link_engine.dart';
+import 'package:passport_arcade/games/mole_blitz/mole_blitz_engine.dart';
 import 'package:passport_arcade/games/neon_rhythm/neon_rhythm_engine.dart';
 import 'package:passport_arcade/games/pocket_picross/picross_catalog.dart';
 import 'package:passport_arcade/games/pocket_picross/picross_engine.dart';
@@ -29,9 +32,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Hub SDK & GameRegistry integrity', () {
-    test('all 11 registered mini-games have unique IDs and unique stamp IDs',
+    test('all 14 registered mini-games have unique IDs and unique stamp IDs',
         () {
-      expect(GameRegistry.modules.length, 11);
+      expect(GameRegistry.modules.length, 14);
       final gameIds = <String>{};
       final stampIds = <String>{};
       for (final m in GameRegistry.modules) {
@@ -44,7 +47,7 @@ void main() {
               reason: 'Duplicate stamp id: ${s.id}');
         }
       }
-      expect(stampIds.length, 33);
+      expect(stampIds.length, 42);
     });
 
     test('OfflineStorage persists scores, stamps, and JSON resume states',
@@ -474,7 +477,7 @@ void main() {
       await tester.pumpWidget(PassportArcadeApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.text('11 GAMES'), findsOneWidget);
+      expect(find.text('14 GAMES'), findsOneWidget);
 
       // Filter by 순발력 to launch Neon Runway Beat
       await tester.tap(find.text('순발력').first);
@@ -1034,7 +1037,7 @@ void main() {
       AppL10n.instance.setLanguage(AppLanguage.ko);
     });
 
-    test('covers all 11 games and 33 stamps across KO, EN, and Tagalog', () {
+    test('covers all 14 games and 42 stamps across KO, EN, and Tagalog', () {
       for (final lang in AppLanguage.values) {
         AppL10n.instance.setLanguage(lang);
         for (final module in GameRegistry.modules) {
@@ -1142,6 +1145,241 @@ void main() {
       await tester.pumpAndSettle();
       expect(storage.languageCode, 'tl');
       expect(find.text('Simulan ang Laro'), findsOneWidget);
+    });
+  });
+
+  group('v1.8.0 Mole Blitz 50, Croc Dentist & Pirate Barrel Pop', () {
+    test(
+        'MoleBlitzEngine validates all 50 stages, star unlocks, JSON save, and Challenge Mode',
+        () {
+      expect(MoleBlitzEngine.totalStages, 50);
+      for (int i = 0; i < MoleBlitzEngine.totalStages; i++) {
+        final spec = MoleBlitzEngine.stageSpec(i);
+        expect(spec.stageNumber, i + 1);
+        expect(spec.holeCount, anyOf(9, 12, 16));
+        expect(spec.targetScore, greaterThan(50));
+        expect(spec.threeStarScore, greaterThan(spec.twoStarScore));
+      }
+
+      final engine = MoleBlitzEngine(seed: 21);
+      engine.startStage(0);
+      expect(engine.holes.length, 9);
+
+      // Place a golden mole & helmet mole deterministically and bonk them
+      engine.holes[0]
+        ..kind = MoleKind.golden
+        ..hp = 1
+        ..maxHp = 1
+        ..age = 0.2
+        ..bonked = false;
+      expect(engine.tapHole(0), MoleHitEvent.bonkGolden);
+      expect(engine.score, 35);
+
+      engine.holes[1]
+        ..kind = MoleKind.helmet
+        ..hp = 2
+        ..maxHp = 2
+        ..age = 0.2
+        ..bonked = false;
+      expect(engine.tapHole(1), MoleHitEvent.crackHelmet);
+      expect(engine.tapHole(1), MoleHitEvent.bonkHelmet);
+      expect(engine.score, 60);
+
+      // Push score over 3-star threshold and finish stage 1
+      engine.score = engine.currentSpec.threeStarScore + 10;
+      engine.timeLeft = 0.01;
+      engine.step(0.04);
+      expect(engine.isFinished, isTrue);
+      expect(engine.stageCleared, isTrue);
+      expect(engine.earnedStars, 3);
+      expect(engine.unlockedStage, 1);
+
+      // Offline JSON persistence
+      final restored = MoleBlitzEngine();
+      restored.loadFromJson(engine.toJson());
+      expect(restored.unlockedStage, 1);
+      expect(restored.stageStars[0], 3);
+
+      // Endless Challenge Mode: 3 hearts, bomb costs heart, 0 hearts ends run
+      engine.startChallenge();
+      expect(engine.mode, MoleGameMode.challenge);
+      expect(engine.hearts, 3);
+      for (int b = 0; b < 3; b++) {
+        engine.holes[2]
+          ..kind = MoleKind.bomb
+          ..hp = 1
+          ..maxHp = 1
+          ..age = 0.2
+          ..bonked = false;
+        expect(engine.tapHole(2), MoleHitEvent.hitBomb);
+      }
+      expect(engine.hearts, 0);
+      expect(engine.isFinished, isTrue);
+    });
+
+    test(
+        'CrocDentistEngine handles 14 teeth, Solo Cash-Out, Perfect Clear, CHOMP & Party turns',
+        () {
+      final engine = CrocDentistEngine(seed: 5);
+      engine.startGame(selectedMode: CrocMode.solo);
+      engine.startNewRound(forceSoreTooth: 13);
+
+      // Safe presses build pot
+      expect(engine.pressTooth(0), CrocPressOutcome.safe);
+      expect(engine.pressTooth(1), CrocPressOutcome.safe);
+      expect(engine.roundPot, greaterThan(0));
+
+      // Cash Out banks score safely
+      final banked = engine.cashOutAndNextRound();
+      expect(banked, greaterThan(0));
+      expect(engine.bankedScore, banked);
+      expect(engine.roundNumber, 2);
+
+      // Perfect Clear: press all 13 safe teeth -> +150 jackpot
+      engine.startNewRound(forceSoreTooth: 13);
+      for (int i = 0; i < 12; i++) {
+        expect(engine.pressTooth(i), CrocPressOutcome.safe);
+      }
+      expect(engine.pressTooth(12), CrocPressOutcome.perfectClear);
+      expect(engine.isPerfectRound, isTrue);
+
+      // Party mode 4 players: rotates turns & identifies chomped player
+      engine.startGame(selectedMode: CrocMode.party, players: 4);
+      engine.startNewRound(forceSoreTooth: 2);
+      expect(engine.currentPlayer, 0);
+      expect(engine.pressTooth(0), CrocPressOutcome.safe);
+      expect(engine.currentPlayer, 1);
+      expect(engine.pressTooth(1), CrocPressOutcome.safe);
+      expect(engine.currentPlayer, 2);
+      expect(engine.pressTooth(2), CrocPressOutcome.chomp);
+      expect(engine.chompedPlayer, 2);
+    });
+
+    test(
+        'BarrelPopEngine handles 16 barrel slots, Solo Cash-Out, Jackpot +200, POP & Party turns',
+        () {
+      final engine = BarrelPopEngine(seed: 9);
+      engine.startGame(selectedMode: BarrelMode.solo);
+      engine.startNewRound(forceTrapSlot: 15);
+
+      expect(engine.stabSlot(0), BarrelStabOutcome.safe);
+      expect(engine.stabSlot(1), BarrelStabOutcome.safe);
+      expect(engine.slotSwordColor[0], isNotNull);
+      expect(engine.cashOutAndNextRound(), greaterThan(0));
+
+      // Jackpot: stab all 15 safe slots
+      engine.startNewRound(forceTrapSlot: 15);
+      for (int i = 0; i < 14; i++) {
+        expect(engine.stabSlot(i), BarrelStabOutcome.safe);
+      }
+      expect(engine.stabSlot(14), BarrelStabOutcome.jackpot);
+      expect(engine.isJackpotRound, isTrue);
+
+      // Party mode 3 players: pops on trap slot
+      engine.startGame(selectedMode: BarrelMode.party, players: 3);
+      engine.startNewRound(forceTrapSlot: 1);
+      expect(engine.stabSlot(0), BarrelStabOutcome.safe);
+      expect(engine.currentPlayer, 1);
+      expect(engine.stabSlot(1), BarrelStabOutcome.pop);
+      expect(engine.poppedPlayer, 1);
+    });
+
+    testWidgets(
+        'launches Mole Blitz 50, Croc Dentist Roulette & Pirate Barrel Pop from Hub at 430x932',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await OfflineStorage.init();
+      final controller = HubController(
+        storage: storage,
+        modules: GameRegistry.modules,
+        soundManager: SoundManager(enabled: false),
+        autoCheckUpdates: false,
+      );
+
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(PassportArcadeApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      final verticalList = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+
+      // 1. Launch Mole Blitz 50 (Ticker-driven — use pump, never pumpAndSettle)
+      final moleBtn = find.byKey(const ValueKey('play_mole_blitz'));
+      await tester.scrollUntilVisible(
+        moleBtn,
+        360,
+        scrollable: verticalList,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(moleBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('mole_stage_picker_btn')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('mole_stage_tile_0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('mole_stage_tile_0')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byKey(const ValueKey('mole_hole_0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('mole_hole_0')));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      // 2. Launch Croc Dentist Roulette (Party 4P + tap teeth)
+      final crocBtn = find.byKey(const ValueKey('play_croc_dentist'));
+      await tester.scrollUntilVisible(
+        crocBtn,
+        360,
+        scrollable: verticalList,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(crocBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('croc_mode_party')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('croc_players_4')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('croc_start_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('croc_tooth_0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('croc_tooth_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      // 3. Launch Pirate Barrel Pop (Solo + stab barrel slots)
+      final barrelBtn = find.byKey(const ValueKey('play_barrel_pop'));
+      await tester.scrollUntilVisible(
+        barrelBtn,
+        360,
+        scrollable: verticalList,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(barrelBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('barrel_start_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('16/16'), findsOneWidget);
+      expect(find.byKey(const ValueKey('barrel_slot_0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('barrel_slot_0')));
+      await tester.pumpAndSettle();
+      expect(find.text('15/16'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('허브로 돌아가기'));
+      await tester.pumpAndSettle();
+
+      controller.dispose();
     });
   });
 }

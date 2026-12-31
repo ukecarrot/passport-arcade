@@ -1,7 +1,10 @@
 import '../hub_sdk/hub_sdk.dart';
+import 'barrel_pop/barrel_pop_module.dart';
 import 'carry_on_packer/carry_on_packer_module.dart';
+import 'croc_dentist/croc_dentist_module.dart';
 import 'inflight_tycoon/inflight_tycoon_module.dart';
 import 'metro_link/metro_link_module.dart';
+import 'mole_blitz/mole_blitz_module.dart';
 import 'neon_rhythm/neon_rhythm_module.dart';
 import 'pocket_picross/pocket_picross_module.dart';
 import 'sky_glider/sky_glider_module.dart';
@@ -32,5 +35,8 @@ class GameRegistry {
     PocketPicrossModule(),
     TapHoopsModule(),
     TopRacerModule(),
+    MoleBlitzModule(),
+    CrocDentistModule(),
+    BarrelPopModule(),
   ];
 }
